@@ -4,9 +4,9 @@ Keep the action on the top screen and your build on the bottom. This unofficial 
 
 [Download from Releases](https://github.com/kevindjacobson/warhammer-survivors-companion/releases) · [Install](#install) · [Build from source](#build-from-source) · [Report a problem](https://github.com/kevindjacobson/warhammer-survivors-companion/issues/new/choose)
 
-| Build | Ahead |
+| Build · example loadout | Ahead · live run |
 | --- | --- |
-| ![Four weapons with level pips, evolution recipes, a Ripper swarm at 01:24 and Gallan still to rescue](docs/build.png) | ![The next Ripper swarm pinned above a scrolling list of estimated wave times](docs/ahead.png) |
+| ![Four evolution hints showing a ready chest, two level targets and a missing Tape Measure](docs/build.png) | ![The next Ripper swarm pinned above a scrolling list of estimated wave times](docs/ahead.png) |
 
 ## Install
 
@@ -21,7 +21,7 @@ To update, close the game and import the new package. To turn it off, close the 
 
 ## During a run
 
-- **Build** shows the clock, level, HP, kills, run gold and equipment. Green pips show current ranks. Tap a piece of gear for its name and level, or a recipe for missing ingredients. Tap a hidden result to reveal it.
+- **Build** shows the clock, level, HP, kills, run gold and equipment. Green pips show current ranks. Tap a piece of gear for its name and level, or a recipe for full details. Each recipe names a missing item or shows the current and required levels of the gear to upgrade. Tapping reveals hidden results. Tap again to collapse the details.
 - **Level up** opens automatically. Compare the offered upgrades, their next ranks and their evolution paths. Make your selection in the game on the top screen. A suggestion is the companion's recommendation.
 - **Ahead** keeps the next event at the top as you scroll. Times come from the stage schedule. Actual spawns and chest drops can vary.
 - **Still to find** lists uncollected relics, rescues and paint pots associated with the stage. Some need prerequisites. This is a checklist, so a listed item may be absent from the current run. Repeat pickups are omitted.
@@ -51,7 +51,7 @@ For a bug report, include the game and companion versions and what happened. Cop
 
 ## Build from source
 
-Use macOS or Linux with a C compiler, Node.js 22.7+ or 24+, Python 3, `shasum` and [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases). The 0.2.1 build used LLVM-MinGW 20261215 UCRT on macOS. The reader and bridge tests use synthetic game data and run without the game or cross-compiler.
+Use macOS or Linux with a C compiler, Node.js 22.7+ or 24+, Python 3, `shasum` and [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases). The 0.2.2 build used LLVM-MinGW 20261215 UCRT on macOS. The reader and bridge tests use synthetic game data and run without the game or cross-compiler.
 
 ```sh
 sh test.sh

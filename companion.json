@@ -2,7 +2,7 @@
   "format": 1,
   "id": "warhammer-survivors",
   "name": "Warhammer Survivors",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "Thor • based on Simon Holmes’ companion",
   "description": "Live loadout, level-up choices, evolution hints, stage discoveries and upcoming events for player one.",
   "games": [{ "steam": 3669620 }],

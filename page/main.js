@@ -1,6 +1,6 @@
 import { readIcons, iconFor } from "./art/icons.js";
 import { gear, nameOf, secret } from "./logic/gear.js";
-import { recipes, todo } from "./logic/recipes.js";
+import { recipes, recipeHint } from "./logic/recipes.js";
 import { choices } from "./logic/choices.js";
 import { ahead, clock, timeline } from "./logic/chests.js";
 
@@ -81,7 +81,7 @@ function setup() {
     (h?.off?.length ? para("Unavailable · " + h.off.join(" · ")) : "") +
     para(
       "Companion " +
-        (h?.mod ?? "0.2.1") +
+        (h?.mod ?? "0.2.2") +
         (h?.stamp ? " · Game " + h.stamp : "") +
         " · " +
         artStatus,
@@ -206,11 +206,17 @@ function build(g, b, f, events) {
   );
   if (!list.length) return html + para("No evolution for the current loadout.");
   html += '<div class="recipes">';
+  let explanation = "";
   for (const r of list) {
+    const hint = recipeHint(g, r);
+    const selected = r.result === detail;
+    if (selected) explanation = para(nameOf(g, r.result) + " · " + hint.detail);
     const hide = secret(g, r.result) && !shown.has(r.result);
     html +=
       '<button class="recipe ' +
-      (r.state === "ready" ? "best" : "") +
+      (r.state === "ready" ? "best" : r.state) +
+      '" aria-pressed="' +
+      selected +
       '" data-show="' +
       r.result +
       '">' +
@@ -226,23 +232,13 @@ function build(g, b, f, events) {
         .join("+") +
       " → " +
       picture(items.get(r.result), hide) +
-      "<b>" +
-      esc(
-        r.state === "ready"
-          ? "Ready"
-          : r.state === "blocked"
-            ? "Blocked"
-            : r.steps + " left",
-      ) +
-      "</b></button>";
+      '<span class="hint"><b>' +
+      esc(hint.label) +
+      "</b>" +
+      (hint.item ? "<span>" + esc(hint.item) + "</span>" : "") +
+      "</span></button>";
   }
-  const r = list.find((x) => x.result === detail) ?? list[0];
-  const hidden = secret(g, r.result) && !shown.has(r.result);
-  return (
-    html +
-    "</div>" +
-    para((hidden ? "Tap to reveal" : nameOf(g, r.result)) + " · " + todo(g, r))
-  );
+  return html + "</div>" + explanation;
 }
 function waves(events) {
   if (!events) return para("Waiting for the stage schedule.");
@@ -385,10 +381,13 @@ document.addEventListener("click", (e) => {
   }
   if (d.id) focusId = focusId === Number(d.id) ? undefined : Number(d.id);
   if (d.show) {
-    detail = Number(d.show);
-    shown.add(detail);
+    const id = Number(d.show);
+    detail = detail === id ? "" : id;
+    shown.add(id);
   }
   draw();
+  if (d.show && detail !== "")
+    document.querySelector(".recipes + p")?.scrollIntoView({ block: "nearest" });
 });
 deck?.onStatus((s) => {
   status = s;

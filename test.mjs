@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { timeline } from "./page/logic/chests.js";
 import { gear } from "./page/logic/gear.js";
+import { recipe, recipeHint } from "./page/logic/recipes.js";
 import { choices } from "./page/logic/choices.js";
 import { readIcons } from "./page/art/icons.js";
 import { createReadStream, readFileSync } from "node:fs";
@@ -35,6 +36,32 @@ assert.deepEqual(b.map.missing, [{ kind: "Relic", id: 21 }]);
 assert.equal(b.map.total, 4);
 const g = gear(new Map(a.items.list.map((i) => [i.id, i])), a.build, a.pool);
 assert.equal(choices(g, a.offer.cards, true).length, 4);
+// The card should name the next requirement, even when several upgrades remain.
+const result = { id: 3, from: [1], req: [2] };
+const items = new Map([
+  [1, { name: "Chainsword", levels: 8, into: 3 }],
+  [2, { name: "Tape Measure", passive: true }],
+  [4, { name: "Ring", passive: true }],
+]);
+function hint(level, passives = [], pool = {}, target = result) {
+  const loadout = gear(items, { weapons: [[1, level]], passives }, pool);
+  return recipeHint(loadout, recipe(loadout, target));
+}
+const tape = [[2, 1]];
+assert.deepEqual(hint(1), {
+  label: "Needs", item: "Tape Measure", detail: "Needs Tape Measure",
+});
+assert.deepEqual(hint(1, tape), {
+  label: "Lv 1 → 8", item: "Chainsword", detail: "Chainsword · 7 levels to go",
+});
+assert.equal(hint(7, tape).detail, "Chainsword · 1 level to go");
+assert.equal(hint(8, tape).label, "Ready");
+assert.equal(hint(8, tape, { primed: [] }).label, "Blocked");
+assert.equal(hint(1, [], { banished: [2] }).label, "Banished");
+const many = hint(1, [], {}, { ...result, req: [2, 4] });
+assert.equal(many.label, "Needs 2 items");
+assert.equal(many.detail, "Needs Tape Measure and Ring");
+console.log("Evolution hints OK");
 const next = (time) => timeline({ stage: 11, minute: 3, time }, a.chests)[0];
 assert.equal(next(181).at, 187);
 assert.equal(next(188).at, 480);

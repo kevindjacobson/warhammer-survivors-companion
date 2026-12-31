@@ -76,27 +76,39 @@ export function recipes(g) {
   );
 }
 
-/** What is left to do, in a few words. */
-export function todo(g, r) {
-  if (r.state === "ready") return "Ready for a chest";
-  const lost = r.parts.find((p) => outOfReach(g, p));
-  if (lost) {
-    const name = called(g, lost.id);
-    return {
-      slot: `No free slot for ${name}`,
-      banished: `${name} is banished`,
-      absent: `${name} is not offered in this run`,
-    }[outOfReach(g, lost)];
+/** Two short lines for the card and the full explanation for a tap. */
+export function recipeHint(g, r) {
+  if (r.state === "ready") return { label: "Ready", detail: "Ready for a chest" };
+  if (r.state === "blocked") {
+    for (const p of r.parts) {
+      const reason = outOfReach(g, p);
+      if (!reason) continue;
+      const item = called(g, p.id);
+      if (reason === "slot")
+        return { label: "No slot", item, detail: `No free slot for ${item}` };
+      if (reason === "banished")
+        return { label: "Banished", item, detail: `${item} is banished` };
+      return { label: "Unavailable", item, detail: `${item} is not offered in this run` };
+    }
+    return { label: "Blocked", detail: "The game does not offer it in this run" };
   }
-  if (r.state === "blocked") return "The game does not offer it in this run";
   const missing = r.parts
     .filter((p) => p.level === undefined)
     .map((p) => called(g, p.id));
-  if (missing.length) return `Needs ${missing.join(" and ")}`;
+  if (missing.length)
+    return {
+      label: missing.length === 1 ? "Needs" : `Needs ${missing.length} items`,
+      item: missing.join(" + "),
+      detail: `Needs ${missing.join(" and ")}`,
+    };
   const low = r.parts
     .filter((p) => !met(p))
     .sort((a, b) => toGo(b) - toGo(a))[0];
-  if (!low) return "";
   const n = toGo(low);
-  return `${called(g, low.id)}: ${n} ${n === 1 ? "level" : "levels"} to go`;
+  const item = called(g, low.id);
+  return {
+    label: `Lv ${low.level} → ${low.needs}`,
+    item,
+    detail: `${item} · ${n} ${n === 1 ? "level" : "levels"} to go`,
+  };
 }
