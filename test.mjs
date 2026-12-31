@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { timeline } from "./page/logic/chests.js";
+import { timeline, ahead } from "./page/logic/chests.js";
 import { gear } from "./page/logic/gear.js";
 import { recipe, recipeHint } from "./page/logic/recipes.js";
 import { choices } from "./page/logic/choices.js";
@@ -27,7 +27,8 @@ assert.deepEqual(
   b.offer.cards.map((c) => c.kind),
   ["gear", "limit", "item"],
 );
-assert.equal(read("over").run.on, false);
+const over = read("over");
+assert.deepEqual(over.run, { ...a.run, on: false });
 assert.equal(read("menu").offer.open, false);
 assert.equal(read("odd").run.time, undefined);
 assert.deepEqual(b.pool.primed, [100]);
@@ -67,6 +68,34 @@ assert.equal(next(181).at, 187);
 assert.equal(next(188).at, 480);
 assert.equal(next(187).name, "Termagant swarm");
 assert.equal(timeline({ stage: 22, minute: 3 }, a.chests), undefined);
+// An evolution chest is tied to the boss schedule and the in-game clock.
+const schedule = { stage: 11, minutes: [
+  { at: 2, evolves: false },
+  { at: 3, evolves: true, chance: 30 },
+  { at: 6, evolves: true, chance: 100 },
+] };
+const chest = (time, minute = Math.floor(time / 60)) =>
+  ahead({ stage: 11, time, minute }, schedule)?.next;
+assert.equal(chest(68).inSeconds, 112);
+assert.equal(chest(179).inSeconds, 1);
+assert.equal(chest(179).maybe, true);
+assert.equal(chest(179).sure, 6);
+assert.equal(chest(180).now, true);
+assert.equal(chest(187).inSeconds, 173);
+assert.equal(chest(188).at, 6);
+assert.equal(chest(365), undefined);
+assert.equal(chest(undefined, 1).inSeconds, undefined);
+assert.equal(chest(20, 3).inSeconds, undefined);
+assert.equal(ahead({ stage: 10, minute: 1, time: 68 }, schedule), undefined);
+assert.equal(ahead({ stage: 11, minute: 0, time: 600, cycles: 1, cycle: 10 }, schedule).next.inSeconds, 180);
+
+// A second run can start with the same weapon on the very same stage.
+const replay = execFileSync(process.argv[3], ["replay"], { encoding: "utf8" })
+  .trim().split("\n").map((line) => JSON.parse(line));
+for (const topic of ["build", "chests", "map", "pool"])
+  assert.equal(replay.filter((m) => m.t === topic).length, 2, topic);
+assert.deepEqual(replay.filter((m) => m.t === "run").map((m) => m.on), [true, false, true]);
+
 // Repeated failures in a core topic must stop the reader. Loss of
 // optional data should leave the other topics available.
 const manifest = JSON.parse(readFileSync(new URL("./companion.json", import.meta.url)));
@@ -90,6 +119,8 @@ if (process.argv[4]) {
   const icons = await readIcons(process.argv[4]);
   assert.equal(icons.get("40k_items/w_chainsword").w, 20);
   assert(icons.has("ws_items/w_nulnoil"));
+  for (const frame of ["w_tempestaxes", "w_whirlwindaxes", "w_braceofpistols", "w_duelingpistols"])
+    assert(icons.has("aos_items/" + frame), frame);
   console.log(icons.size + " game sprites");
 }
 console.log("Reader, choices, discoveries and timeline OK");

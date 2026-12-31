@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src blob:; frame-src 'self' about:">
+<title>Warhammer Survivors · Companion replay</title>
+<style>
+:root { color-scheme:dark; font:15px/1.5 system-ui,sans-serif; --gold:#ecc479; --green:#83f1c2; --line:#42534b; --muted:#b2c5bf; --cream:#fff5db; color:var(--cream); background:#090f0e; font-variant-numeric:tabular-nums }
+* {box-sizing:border-box}
+body {min-height:100vh;margin:0;background:radial-gradient(ellipse at 70% 0%,#1b302a,transparent 70%),linear-gradient(180deg,#101d1b,#080d0c)}
+main {max-width:1080px; padding:clamp(15px,4vw,50px) 4%;margin:auto}
+header, .between, .choice, .rail button {display:flex;align-items:center;gap:10px}
+header,.between {justify-content:space-between}
+header {margin-bottom:23px;padding-bottom:18px;border-bottom:1px solid #796342}
+h1,h2,p {margin:0}
+h1 {font:600 clamp(24px,3.7vw,39px)/1.15 Georgia,serif;letter-spacing:-.02em}
+h2 {font:600 24px Georgia,serif}
+small, label, .caps {display:block;text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:800; color:var(--gold)}
+header small {margin-bottom:7px}
+.tag {border:1px solid #548c77;padding:5px 10px;color:var(--green);border-radius:4px;white-space:nowrap;font-size:12px;letter-spacing:.04em}
+.tag:before {content:"";width:6px;height:6px;background:var(--green);display:inline-block;margin-right:7px;border-radius:50%}
+.grid {display:grid;grid-template-columns:minmax(0,1.95fr) minmax(275px,1fr);gap:28px;align-items:start}
+#stage {margin-bottom:14px}
+#box {position:relative;aspect-ratio:538/403;width:100%;overflow:hidden;outline:1px solid #ab8b51;box-shadow:0 0 0 5px #080d0b,0 0 0 6px #364a40,0 14px 40px #0006;background:#0e1f19}
+iframe {position:absolute;inset:0;width:538px;height:403px;border:none;display:block;transform-origin:0 0}
+button,select,.file {font:inherit;font-weight:600;color:inherit;padding:10px 13px;cursor:pointer;background:#1b2b27;border:1px solid #4f655c;border-radius:5px;min-height:42px}
+button:focus-visible,select:focus-visible,.file:focus-within {outline:2px solid var(--green);outline-offset:3px}
+button:disabled {opacity:.4;cursor:default}
+button:hover:not(:disabled),.file:hover {background:#2f463e}
+button.primary {background:#eac27c;border-color:#fff2c2;color:#17241f}
+button.primary:hover:not(:disabled) {background:#f7d69f}
+select {display:block;width:100%;font-size:15px;letter-spacing:0;margin-top:5px;text-transform:none}
+label {margin-bottom:13px}
+aside {background:#101d1ad9;padding:17px;border:1px solid var(--line);border-radius:8px}
+.choice label:first-child {flex:1}
+.choice label:last-child {width:105px}
+.between small {color:var(--muted);letter-spacing:.07em;text-align:right}
+#slider {width:100%;margin:20px 0 10px;accent-color:var(--gold);cursor:pointer}
+#step {font-weight:650;text-align:center}
+#step small {text-align:center;font-size:10px;font-weight:600;letter-spacing:.07em}
+.rail {border-top:1px solid var(--line);padding-top:17px;margin:5px 0 12px}
+.rail .caps {margin:0 0 10px 2px}
+.rail button {border:1px solid transparent;border-bottom-color:#344841;background:transparent;display:flex;width:100%;justify-content:flex-start;text-align:left;padding:8px 6px;font-size:14px;min-height:44px;line-height:1.26}
+.rail button[aria-current=true] {background:#183830; border-color:#53836e;color:var(--green)}
+.rail button time {font:500 13px ui-monospace,monospace;color:var(--muted)}
+.rail button b {margin-left:auto;color:var(--gold);font-size:12px;white-space:nowrap}
+p,details {font-size:13px;color:var(--muted)}
+.file {text-transform:none;letter-spacing:0;font-size:13px;min-height:0;padding:7px 9px;width:max-content;color:var(--gold);margin:16px 0 7px}
+.file input {width:1px;height:1px;position:absolute;opacity:0}
+footer {padding-top:13px;margin-top:22px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px}
+summary {white-space:nowrap;cursor:pointer;color:var(--gold)}
+pre {white-space:pre-wrap;overflow-wrap:anywhere;max-width:450px;font-size:11px}
+@media(max-width:765px) {
+  .grid {grid-template-columns:minmax(0,1fr);gap:20px}
+  header {margin-bottom:18px}
+  h2 {font-size:20px}
+  aside {padding:13px}
+  #stage small {max-width:110px}
+  #step {font-size:13px}
+  .tag {font-size:10px;padding:5px}
+  #back,#next {padding:8px;font-size:13px}
+  footer {flex-direction:column}
+  .choice select {padding:10px 4px;font-size:14px}
+  .choice label {min-width:0}
+  .choice label:last-child {width:90px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div><small>Warhammer Survivors &nbsp; / &nbsp; v<!-- version --></small><h1>Companion replay</h1></div><span class="tag">Local</span></header>
+<div class="grid">
+<section>
+<div id="stage" class="between"><h2 id="stageTitle"></h2><small>Thor · Bottom screen</small></div>
+<div id="box"><iframe id="page" title="Interactive bottom screen"></iframe></div>
+<input id="slider" aria-label="Replay step" type="range" min="0" value="2">
+<div class="between"><button id="back">‹ Back</button><div id="step" aria-live="polite"></div><button id="next" class="primary">Next ›</button></div>
+</section>
+<aside aria-label="Replay controls">
+<label>Campaign<select id="campaign"><option value="aos">Age of Sigmar</option><option value="40k">Warhammer 40,000</option></select></label>
+<div class="choice"><label>Progress<select id="profile"></select></label><label>Seed<select id="seed"></select></label></div>
+<div class="rail"><div class="caps">Jump to a moment</div><div id="moments"></div></div>
+<p id="hint">Use Back and Next or the arrow keys. Tap the preview to inspect gear, recipes and events.</p>
+<label class="file">Load local icons…<input type="file" id="art" accept=".assets"></label>
+<p id="artInfo">Use your game’s resources.assets file to replace initials with item icons.</p>
+</aside>
+</div>
+<footer><p>The seed controls simulated level-up choices. This replay runs locally and never writes to your save.</p><!-- license --></footer>
+</main>
+<script>
+"use strict";
+const runs=/*__DATA__*/[];
+const frameDoc=/*__PAGE__*/null;
+const $=id=>document.getElementById(id);
+const frame=$("page"), range=$("slider"), selector=$("campaign"), seeds=$("seed"), profiles=$("profile");
+const clock=t=>[Math.floor(t/60),t%60].map(n=>String(n).padStart(2,"0")).join(":");
+const steps={menu:"Ready for a run",start:"Start mission",pause:"Paused",end:"Last run",time:"In play",offer:"Level up",pick:"Select slot "};
+let run,session=0,loaded=false,last=-1,artUrl;
+function cases() {
+ const previous=Math.max(0,profiles.selectedIndex);
+ profiles.replaceChildren();
+ const subset=runs.filter(r=>r.campaign===selector.value);
+ for(const value of new Set(subset.map(r=>r.title)))profiles.add(new Option(value,value));
+ profiles.selectedIndex=Math.min(previous,profiles.length-1);
+ change();
+}
+function change() {
+ run=runs.find(r=>r.seed===Number(seeds.value)&&r.campaign===selector.value&&r.title===profiles.value);
+ $("stageTitle").textContent=run.campaign==="aos"?"The Great Parch":"Imperial Bastion";
+ range.max=run.steps.length-1;
+ $("moments").replaceChildren();
+ let t=0;
+ for(const [i,step] of run.steps.entries()){
+   const [action,n]=step.input.split(" ");
+   if(action==="time")t=Number(n);
+   const isOffer=action==="offer";
+   if(!isOffer && action!=="end" && !(action==="time" && (t===60||t===45))) continue;
+   const b=document.createElement("button");
+   const pick=isOffer?Number(run.steps[i+2].input.split(" ")[1]):null;
+   const card=pick?step.messages.find(m=>m.t==="offer").cards[pick-1].id:null;
+   const item=card?run.steps[1].messages.find(m=>m.t==="items").list.find(x=>x.id===card).name:null;
+   b.dataset.step=i;
+   b.innerHTML="<time>"+clock(t)+"</time><span>"+(item|| (action==="end"?"Last run":t===45?"Opening build":"Chest window"))+"</span>"+(item?"<b>Slot "+pick+"</b>":"");
+   b.onclick=()=>go(i,true);
+   $("moments").appendChild(b);
+ }
+ go(Number(range.value),true);
+}
+function go(index,reset=false) {
+ range.value=String(index);
+ const i=Number(range.value);
+ const [action,n]=run.steps[i].input.split(" ");
+ const name=i===Number(range.max)?"New run":action==="time"&&n==="60"?"Chest window":steps[action]+(action==="pick"?n:"");
+ $("step").innerHTML=name+"<small>Step "+(i+1)+" of "+run.steps.length+"</small>";
+ $("next").disabled=i===run.steps.length-1;
+ $("back").disabled=!i;
+ let active;
+ for(const b of $("moments").children){ b.removeAttribute("aria-current"); if(Number(b.dataset.step)<=i)active=b; }
+ if(active&&i<run.steps.length-1)active.setAttribute("aria-current","true");
+ if(!loaded)return;
+ if(reset||i<last){session++;last=-1}
+ for(const item of run.steps.slice(last+1,i+1)) for(const m of item.messages)frame.contentWindow.feed({...m,session});
+ last=i;
+}
+function load() {
+ loaded=false;
+ frame.onload=()=>{loaded=true;go(Number(range.value),true)};
+ if (frameDoc) frame.srcdoc=frameDoc;
+ else frame.src="/page/index.html";
+}
+for (const option of [...selector.options]) {
+ if (!runs.some(r=>r.campaign===option.value)) option.remove();
+}
+for(const n of new Set(runs.map(r=>r.seed)))seeds.add(new Option(String(n),String(n)));
+cases();load();
+selector.onchange=cases;
+seeds.onchange=profiles.onchange=change;
+$("back").onclick=()=>go(Number(range.value)-1);
+$("next").onclick=()=>go(Number(range.value)+1);
+range.oninput=()=>go(Number(range.value));
+document.onkeydown=e=>{
+ if(["INPUT","SELECT"].includes(e.target.tagName))return;
+ if(e.key==="ArrowLeft")$("back").click();
+ if(e.key==="ArrowRight")$("next").click();
+};
+new ResizeObserver(([{contentRect:r}])=>{frame.style.transform="scale("+r.width/538+")"}).observe($("box"));
+setInterval(()=>{if(loaded)frame.contentWindow.feed({v:1,t:"beat",session})},2000);
+$("art").onchange=async(e)=>{
+ const file=e.target.files[0];if(!file)return;
+ if(file.size<48||new DataView(await file.slice(0,48).arrayBuffer()).getUint32(8)!==22){$("artInfo").textContent="Choose resources.assets from the game data folder.";return}
+ if(artUrl)URL.revokeObjectURL(artUrl);
+ window.artUrl=artUrl=URL.createObjectURL(file);
+ $("artInfo").textContent="Reading local icons…";
+ load();
+ const url=artUrl;let attempts=0;
+ const check=setInterval(()=>{
+  if(url!==artUrl)return clearInterval(check);
+  if(frame.contentDocument.querySelector(".icon img")){
+   $("artInfo").textContent="Local icons loaded.";clearInterval(check);
+  }else if(++attempts===35){
+   $("artInfo").textContent="Check the icon count in Setup.";clearInterval(check);
+  }
+ },300);
+};
+</script>
+</body></html>

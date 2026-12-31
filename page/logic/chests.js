@@ -46,20 +46,22 @@ export function ahead(run, chests) {
   const { time } = run;
   // The game's own minute is 0 for the first minute of every further round. The clock goes on.
   const minute =
-    run.cycles && !run.minute ? time && Math.floor(time / 60) : run.minute;
+    run.cycles && !run.minute && time != null ? Math.floor(time / 60) : run.minute;
   if (
-    !chests?.minutes.length ||
-    minute === undefined ||
+    !chests?.minutes?.length ||
+    minute == null ||
     run.stage !== chests.stage
   )
     return undefined;
   // Some modes run the clock differently. Then the minutes still hold, but a countdown would lie.
   const steady =
-    time !== undefined && Math.abs(Math.floor(time / 60) - minute) <= 1;
-  const coming = planned(run, chests.minutes, minute)
+    time != null && Math.abs(Math.floor(time / 60) - minute) <= 1;
+  // The reader samples the clock and the stage minute separately at a boundary.
+  const current = steady ? Math.floor(time / 60) : minute;
+  const coming = planned(run, chests.minutes, current)
     .map((m) => ({
       at: m.at,
-      now: m.at === minute,
+      now: steady && m.at === current,
       evolves: m.evolves,
       maybe: (m.chance ?? 100) < 100 || undefined,
       events: [
@@ -69,11 +71,14 @@ export function ahead(run, chests) {
       ],
     }))
     .filter((m) => m.evolves !== undefined || m.events.length);
-  const hit = coming.find((m) => m.evolves);
+  // Give the scheduled spawn a short "now" window. The drop itself depends
+  // on killing the boss, so waiting all minute obscures the next opportunity.
+  const eligible = coming.filter((m) => m.evolves && (!steady || time - m.at * 60 < 5));
+  const hit = eligible[0];
   if (!hit) return { coming };
   const inSeconds =
     steady && !hit.now ? Math.max(0, hit.at * 60 - time) : undefined;
-  const sure = hit.maybe && coming.find((m) => m.evolves && !m.maybe)?.at;
+  const sure = hit.maybe && eligible.find((m) => !m.maybe)?.at;
   return {
     next: { at: hit.at, now: hit.now, inSeconds, maybe: hit.maybe, sure },
     coming,

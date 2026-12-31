@@ -1,0 +1,10 @@
+{
+  "_fixture": "Companion input only. This 40K profile has never opened Age of Sigmar.",
+  "SilosSaveData": {
+    "WH_40K": {
+      "UnlockedCharacters": ["WS_40K_KOZLOWSKI"],
+      "CollectedPaintPots": ["ABADDON_BLACK"],
+      "CollectedWeapons": ["WS_40K_EVISCERATORCHAINSWORD"]
+    }
+  }
+}

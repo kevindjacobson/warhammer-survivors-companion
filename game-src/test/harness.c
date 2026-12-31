@@ -143,6 +143,7 @@ static void *minute(int at, void *bosses, void *prizes, float chance, const char
     return m;
 }
 
+#ifndef CAMPAIGN_REPLAY
 static void build(void) {
     GM.statics = calloc(1, 64);
     Selectable.statics = calloc(1, 64);
@@ -243,6 +244,8 @@ static void build(void) {
     set(Selectable.statics, 8, *(void **)((char *)enabled + 0x10));
 }
 
+#endif
+
 // ---- the il2cpp functions reader.c calls
 
 static int image;
@@ -276,6 +279,11 @@ static void *thread(void) { return &image; }
 static const uint16_t *chars(void *string) { return (uint16_t *)((char *)string + 0x14); }
 static int32_t length(void *string) { return *(int32_t *)((char *)string + 0x10); }
 
+static const struct il2cpp functions = {domain_get, assemblies, image_of, image_name, class_named, field_named, field_offset, static_data, class_of, thread, chars, length, field_flags};
+
+#ifdef CAMPAIGN_REPLAY
+#include "campaigns.h"
+#else
 static void show(int turn) {
     static struct text out;
     printf("stage %d - \n", reader_stage());
@@ -288,7 +296,6 @@ static void show(int turn) {
 
 int main(int argc, char **argv) {
     situation = argc > 1 ? argv[1] : "run";
-    const struct il2cpp functions = {domain_get, assemblies, image_of, image_name, class_named, field_named, field_offset, static_data, class_of, thread, chars, length, field_flags};
     build();
     reader_start(&functions);
     show(1);
@@ -309,3 +316,4 @@ int main(int argc, char **argv) {
     for (const char *odd; (odd = reader_rejected());) printf("rejected 1 - %s\n", odd);
     return 0;
 }
+#endif

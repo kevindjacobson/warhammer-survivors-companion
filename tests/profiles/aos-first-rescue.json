@@ -1,0 +1,9 @@
+{
+  "_fixture": "Companion input only. The first Great Parch rescue is complete.",
+  "SilosSaveData": {
+    "WH_AOS": {
+      "UnlockedCharacters": ["WS_AOS_NEAVE", "WS_AOS_TOLL"],
+      "CollectedWeapons": ["WS_AOS_TEMPEST_AXES", "WS_AOS_WHIRLWIND_AXES"]
+    }
+  }
+}

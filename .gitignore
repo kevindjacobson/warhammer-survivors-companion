@@ -3,6 +3,8 @@
 /dist/
 /llvm-mingw-*/
 *.ddcompanion
+/Warhammer-Companion-Replay.html
+/warhammer-trace*.json
 *.dll
 *.exe
 *.log

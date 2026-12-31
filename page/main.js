@@ -2,7 +2,7 @@ import { readIcons, iconFor } from "./art/icons.js";
 import { gear, nameOf, secret } from "./logic/gear.js";
 import { recipes, recipeHint } from "./logic/recipes.js";
 import { choices } from "./logic/choices.js";
-import { ahead, clock, timeline } from "./logic/chests.js";
+import { ahead, clock, countdown, timeline } from "./logic/chests.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (x) =>
@@ -27,6 +27,18 @@ try {
 const brand =
   '<div class="brand"><svg viewBox="0 0 90 46" fill="currentColor"><path d="M42 2h6v8h-6zM27 11h36v4H27zm14 6h8v19l-4 9-4-9zM0 5l25 6v6h12v5L7 13zm10 12 27 9v5l-21-8zm10 11 17 7v5l-12-6zM90 5l-25 6v6H53v5l30-9zM80 17l-27 9v5l21-8zM70 28l-17 7v5l12-6z"/></svg>Warhammer Survivors</div>';
 const heading = (s) => "<h2>" + esc(s) + "</h2>";
+// Keep the ticking text separate so the cards and scroll position survive each tick.
+function scheduleHeading(title) {
+  return "<h2>" + esc(title) + '<span id="chest"></span></h2>';
+}
+function chestText(next, full) {
+  if (!next) return "";
+  const name = (next.maybe ? "Possible " : "") +
+    (full ? "evolution chest" : "chest");
+  if (next.now) return name + " now";
+  if (next.inSeconds == null) return name + " at " + clock(next.at * 60);
+  return name + " in " + countdown(next.inSeconds);
+}
 const para = (s) => "<p>" + esc(s) + "</p>";
 const stat = (name, value) =>
   "<div><small>" + name + "</small>" + esc(value ?? "—") + "</div>";
@@ -81,7 +93,7 @@ function setup() {
     (h?.off?.length ? para("Unavailable · " + h.off.join(" · ")) : "") +
     para(
       "Companion " +
-        (h?.mod ?? "0.2.2") +
+        (h?.mod ?? "0.2.3") +
         (h?.stamp ? " · Game " + h.stamp : "") +
         " · " +
         artStatus,
@@ -110,18 +122,31 @@ function picture(item, hidden = false) {
   );
 }
 const icon = (id) => picture(items.get(id));
-function pips(n, level) {
+function pips(n, level, preview = false) {
   if (!n || n > 12) return "<strong>" + level + "</strong>";
   return (
     '<span class="pips">' +
     Array.from(
       { length: n },
-      (_, i) => '<i class="' + (i < level ? "on" : "") + '"></i>',
+      (_, i) => {
+        const rank = i < level ? "on" : preview && i === level ? "gain" : "";
+        return '<i class="' + rank + '"></i>';
+      },
     ).join("") +
     "</span>"
   );
 }
-function rack(title, list, slots) {
+function previewRank(item, next) {
+  const n = item?.levels;
+  const from = next?.from ?? 0;
+  const label = next ? next.from + " → " + next.to : "New";
+  return (
+    '<div class="upgrade"><strong>' + label + "</strong>" +
+    (n > 1 && n <= 12 && from < n ? pips(n, from, true) : "") +
+    "</div>"
+  );
+}
+function rack(title, list, slots, final) {
   const lines = list
     .map(([id, level]) => {
       const item = items.get(id),
@@ -135,6 +160,7 @@ function rack(title, list, slots) {
         level +
         '">' +
         icon(id) +
+        (final ? '<span class="gear-name">' + esc(name) + "</span>" : "") +
         pips(item?.levels, level) +
         "</button>"
       );
@@ -143,38 +169,59 @@ function rack(title, list, slots) {
   return (
     "<div>" +
     heading(title + "  " + list.length + " / " + (slots ?? 6)) +
-    '<section class="rack">' +
+    (final ? '<section class="rack final">' : '<section class="rack">') +
     lines +
+    (final && !list.length ? para("None") : "") +
     '<div class="slot blank"><span class="icon"></span></div>'.repeat(
-      Math.max(0, Math.min(6, slots ?? 6) - list.length),
+      final ? 0 : Math.max(0, Math.min(6, slots ?? 6) - list.length),
     ) +
     "</section></div>"
   );
 }
-function discoveries() {
+function discoveries(compact = false) {
   const m = state.map;
   if (!m || m.stage !== state.run.stage)
     return para("Reading stage discoveries…");
   if (!m.missing.length)
     return row("Stage discoveries", m.total ? "All found" : "None listed");
+  const name = (x) => x.name || x.kind + " #" + x.id;
+  if (compact) {
+    const one = m.missing.length === 1 && m.missing[0];
+    return (
+      '<button class="find" data-tab="Ahead" data-discoveries>' +
+      (one?.art ? picture(one) : "") +
+      "<b>" + esc(m.missing.map(name).join(" · ")) + "</b><small>" +
+      (one ? esc(one.kind) : m.missing.length) + " ›</small></button>"
+    );
+  }
   return m.missing
     .map(
       (x) =>
         '<div class="find">' +
         (x.art ? picture(x) : "") +
         "<b>" +
-        esc(x.name || x.kind + " #" + x.id) +
+        esc(name(x)) +
         "</b><small>" +
         esc(x.kind) +
         "</small></div>",
     )
     .join("");
 }
-function build(g, b, f, events) {
-  let html =
+function stageName(name) {
+  if (!name || !/^WS_(40K|AOS)_/.test(name)) return name;
+  return name.replace(/^WS_(40K|AOS)_/, "").toLowerCase()
+    .replaceAll("_", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+function build(g, b, events, final) {
+  let html = final
+    ? '<div class="recap"><small>Last run</small><b>' +
+      esc(stageName(state.run.name) || "Stage unavailable") + "</b></div>"
+    : "";
+  if (!b) return html + para(final ? "No equipment recorded." : "Reading loadout…");
+  html +=
     '<div class="grid">' +
-    rack("Weapons", b.weapons, b.weaponSlots) +
-    rack("Passives", b.passives, b.passiveSlots) +
+    rack("Weapons", b.weapons, b.weaponSlots, final) +
+    rack("Passives", b.passives, b.passiveSlots, final) +
     "</div>";
   const chosen = focusId != null && g.held.has(focusId);
   if (chosen)
@@ -182,7 +229,7 @@ function build(g, b, f, events) {
       nameOf(g, focusId),
       "Lv " + g.held.get(focusId) + " / " + (items.get(focusId)?.levels ?? "?"),
     );
-  if (!hints) return html;
+  if (final || !hints) return html;
   const next = events?.[0];
   html +=
     '<div class="grid summary"><div>' +
@@ -192,18 +239,10 @@ function build(g, b, f, events) {
       : para(events ? "No more events" : "Reading schedule…")) +
     "</div><div>" +
     heading("Still to find") +
-    discoveries() +
+    discoveries(true) +
     "</div></div>";
   const list = recipes(g);
-  html += heading(
-    "Evolutions" +
-      (f?.next
-        ? "   ·   " +
-          (f.next.maybe ? "Possible " : "") +
-          "chest " +
-          clock(f.next.at * 60)
-        : ""),
-  );
+  html += scheduleHeading("Evolutions");
   if (!list.length) return html + para("No evolution for the current loadout.");
   html += '<div class="recipes">';
   let explanation = "";
@@ -241,12 +280,12 @@ function build(g, b, f, events) {
   return html + "</div>" + explanation;
 }
 function waves(events) {
-  if (!events) return para("Waiting for the stage schedule.");
-  if (!events.length) return para("No further events listed.");
+  if (!events)
+    return para("Waiting for the stage schedule.") + heading("Still to find") + discoveries();
   return (
     '<div class="next">' +
-    heading("Next event") +
-    row(events[0].name, clock(events[0].at)) +
+    scheduleHeading("Next event") +
+    (events.length ? row(events[0].name, clock(events[0].at)) : para("No further events listed.")) +
     "</div>" +
     heading("Stage schedule · estimated") +
     events
@@ -284,11 +323,7 @@ function offer(g, cards) {
           "</b>" +
           (leads ? para((best ? "Suggested · " : "") + leads) : "") +
           "</div>" +
-          (next
-            ? pips(item?.levels, next.to)
-            : gear
-              ? "<strong>New</strong>"
-              : "") +
+          (gear ? previewRank(item, next) : "") +
           "</div>"
         );
       })
@@ -305,6 +340,7 @@ function show(id, html) {
 function draw() {
   const r = state.run,
     live = r?.on,
+    final = r?.on === false && (r.time != null || r.stage != null || r.level != null),
     b = state.build,
     cards = live && state.offer?.open && state.offer.cards?.length;
   const tabs = live
@@ -314,18 +350,18 @@ function draw() {
         ...(hints ? ["Ahead"] : []),
         "Setup",
       ]
-    : ["Setup"];
+    : final ? ["Last run", "Setup"] : ["Setup"];
   const tab =
     cards && auto ? "Level up" : tabs.includes(selected) ? selected : tabs[0];
   const g = b && gear(items, b, state.pool),
-    f = live && hints && ahead(r, state.chests),
-    events = live && hints && timeline(r, state.chests);
+    schedule = live && hints && (tab === "Build" || tab === "Ahead"),
+    events = schedule && timeline(r, state.chests);
   show(
     "strip",
-    live
+    live || final
       ? stat("Time", r.time != null ? clock(r.time) : "—") +
           stat("Level", r.level) +
-          stat("HP", r.hp) +
+          (live ? stat("HP", r.hp) : "") +
           stat("Kills", r.kills) +
           stat("Gold", r.gold)
       : brand,
@@ -338,17 +374,21 @@ function draw() {
       ? setup()
       : tab === "Ahead"
         ? waves(events)
-        : !g
-          ? para("Reading loadout…")
-          : tab === "Level up"
-            ? offer(g, state.offer.cards)
-            : build(g, b, f, events),
+        : tab === "Level up" && g
+          ? offer(g, state.offer.cards)
+          : build(g, b, events, final),
   );
+  const chest = schedule && $("chest");
+  if (chest) {
+    const next = ahead(r, state.chests)?.next;
+    const label = chestText(next, tab === "Ahead");
+    if (label !== chest.textContent) chest.textContent = label;
+  }
   if (tab !== current) $("panel").scrollTop = 0;
 
   current = tab;
-  $("tabs").hidden = !live;
-  $("tabs").style.display = live ? "flex" : "none";
+  $("tabs").hidden = tabs.length === 1;
+  $("tabs").style.display = tabs.length > 1 ? "flex" : "none";
   show(
     "tabs",
     tabs
@@ -386,6 +426,7 @@ document.addEventListener("click", (e) => {
     shown.add(id);
   }
   draw();
+  if ("discoveries" in d) $("panel").scrollTop = $("panel").scrollHeight;
   if (d.show && detail !== "")
     document.querySelector(".recipes + p")?.scrollIntoView({ block: "nearest" });
 });
@@ -417,15 +458,17 @@ deck?.onMessage((raw) => {
     auto = true;
     if (selected === "Level up") selected = "Build";
   }
-  if (m.t === "run" && !m.on) {
-    if (state.run?.on) {
-      delete state.offer;
-      delete state.build;
-      delete state.map;
-      delete state.chests;
-      delete state.pool;
-    }
-    selected = "Build";
+  // Stage and stat fields can disappear before the last sample as a scene unloads.
+  if (m.t === "run" && m.on === false && state.run) m = { ...state.run, ...m };
+  if (m.t === "run" && state.run?.on !== m.on) {
+    // The reader keeps the last stats and equipment until the next mission.
+    // A fresh process sends only {on:false} before its first run.
+    delete state.offer;
+    if (m.on) delete state.build;
+    delete state.map;
+    delete state.chests;
+    delete state.pool;
+    selected = m.on ? "Build" : "Last run";
     auto = true;
     shown.clear();
     focusId = undefined;

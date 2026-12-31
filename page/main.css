@@ -6,6 +6,7 @@
   --green: #76f4b5;
   --line: #44544f;
   font: clamp(12px, 2.82vw, 3.55vh)/1.24 system-ui;
+  font-size: clamp(12px, 2.82vw, 3.55dvh);
   color: var(--paper);
   font-variant-numeric: tabular-nums;
 }
@@ -16,6 +17,7 @@
 body {
   margin: 0;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -294,6 +296,22 @@ i.on {
   margin-left: auto;
   font-size: 0.65rem;
 }
+button.find {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+button.find b,
+.summary .row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+button.find small {
+  white-space: nowrap;
+}
 .find .icon,
 .recipe .icon {
   height: 2.05rem;
@@ -374,4 +392,81 @@ i.on {
 }
 nav button {
   min-height: 2.55rem;
+}
+
+/* Keep the countdown in the existing heading, clear of the scrolling list. */
+#chest {
+  order: 1;
+  font-size: 0.87rem;
+  letter-spacing: 0.015em;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--green);
+}
+#chest:first-letter {
+  text-transform: uppercase;
+}
+#chest:empty {
+  display: none;
+}
+.choice .upgrade {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: 0.29rem;
+  min-width: 4.35rem;
+}
+.upgrade strong {
+  color: var(--gold);
+  font-size: 0.95rem;
+}
+.upgrade .pips {
+  display: flex;
+  gap: 0.14rem;
+}
+.upgrade i {
+  width: 0.55rem;
+  height: 0.55rem;
+}
+i.gain {
+  background: #ffcb4c;
+  border-color: #fff4cf;
+  box-shadow: 0 0 0.35rem #ffbc3890;
+  transform: scale(1.14);
+}
+.recap {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.42rem 0.6rem;
+  margin: 0.15rem 0 0.45rem;
+  background: linear-gradient(90deg, #263c34, #101b18);
+  border-left: 3px solid var(--gold);
+}
+.recap small {
+  margin: 0;
+  white-space: nowrap;
+}
+.recap b {
+  font-size: 1.1rem;
+}
+.final {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.final .slot {
+  border-bottom: 1px solid var(--line);
+  gap: 0.5rem;
+}
+.final .icon {
+  width: 2rem;
+  height: 2rem;
+}
+.gear-name {
+  font-size: 0.94rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
 }

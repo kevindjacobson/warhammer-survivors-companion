@@ -12,7 +12,7 @@
 
 #include "reader.h"
 
-#define VERSION "0.2.2"
+#define VERSION "0.2.3"
 #ifndef SOURCE_HASH
 #define SOURCE_HASH "unknown"
 #endif
@@ -119,6 +119,7 @@ struct shared {
 };
 static struct shared latest[TOPICS];
 static char off[TOPICS][96]; // what was not found, for the page
+static int refresh[TOPICS];  // first successful read of each run, game thread only
 static int gone[TOPICS];     // not read any more. Game thread only
 static int stage = 1, braked;
 static unsigned hello_version = 1;
@@ -159,9 +160,10 @@ static void report(enum topic topic, const char *why) {
 
 static void publish(enum topic topic, const struct text *text) {
     struct shared *s = &latest[topic];
-    if (s->body && !strcmp(s->body, text->s)) return;
+    if (!refresh[topic] && s->body && !strcmp(s->body, text->s)) return;
     char *copy = _strdup(text->s);
     if (!copy) return;
+    refresh[topic] = 0;
     EnterCriticalSection(&lock);
     char *old = s->body;
     s->body = copy;
@@ -191,6 +193,10 @@ static void CALLBACK tick(HWND window, UINT message, UINT_PTR id, DWORD now) {
     if (crashed) log_line("reading the stage failed (%d of %d)", ++stage_strikes, STRIKES);
     else stage_strikes = 0;
     if (reached != stage && !crashed) {
+        // The page releases the last run when a new one starts. Even an
+        // identical build or stage must arrive again once it is available.
+        if (reached == 4)
+            for (int t = 0; t < TOPICS; ++t) refresh[t] = 1;
         EnterCriticalSection(&lock);
         stage = reached;
         hello_version++;
@@ -200,7 +206,7 @@ static void CALLBACK tick(HWND window, UINT message, UINT_PTR id, DWORD now) {
     turn++;
     if (reached >= 3)
         for (int t = 0; t < TOPICS; t++) {
-            if (gone[t] || !reader_due(t, turn, latest[t].body != NULL)) continue;
+            if (gone[t] || !reader_due(t, turn, !refresh[t] && latest[t].body != NULL)) continue;
             crashed = 0;
             enum result result = guarded_read(t, &text, &crashed);
             if (crashed) {

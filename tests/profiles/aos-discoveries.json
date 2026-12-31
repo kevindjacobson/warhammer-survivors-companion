@@ -1,0 +1,10 @@
+{
+  "_fixture": "Companion input only. Both Great Parch rescues and the paint pot are found.",
+  "SilosSaveData": {
+    "WH_AOS": {
+      "UnlockedCharacters": ["WS_AOS_NEAVE", "WS_AOS_TOLL", "WS_AOS_CALLIS"],
+      "CollectedPaintPots": ["LEADBELCHER"],
+      "CollectedWeapons": ["WS_AOS_WHIRLWIND_AXES", "WS_AOS_DUELLING_PISTOLS"]
+    }
+  }
+}

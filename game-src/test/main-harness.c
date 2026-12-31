@@ -1,32 +1,34 @@
 // The real main.c with a reader that crashes when told to. Prints every message the page would get.
 //   main-harness <what crashes: "stage" or a topic> <from which tick>
-#include <stdio.h>
-#include <sys/socket.h>
-static ssize_t to_page(int socket, const void *data, size_t size, int flags) {
-    (void)socket, (void)flags;
-    return (ssize_t)fwrite(data, 1, size, stdout);
-}
-#define send to_page
-#include "../main.c"
-#undef send
+#include "bridge.h"
 
-jmp_buf crash;
 const char *const topic_names[TOPICS] = {"run", "build", "offer", "pool", "items", "chests", "map"};
 static const char *breaks;
-static int round_, from, timer = 1, flushed_locked;
+static int round_, from;
 #define ROUNDS 24
 
 void reader_start(const struct il2cpp *functions) { (void)functions; }
 const char *reader_missing(void) { return NULL; }
 const char *reader_rejected(void) { return NULL; }
-int reader_due(enum topic topic, int turn, int has_body) { return topic < ITEMS || (turn == 1 && !has_body); }
+static int replay(void) { return !strcmp(breaks, "replay"); }
+static int menu(void) { return round_ >= 5 && round_ < 9; }
+int reader_due(enum topic topic, int turn, int has_body) {
+    if (replay()) return topic == RUN || !menu();
+    return topic < ITEMS || (turn == 1 && !has_body);
+}
 int reader_stage(void) {
+    if (replay()) return menu() ? 3 : 4;
     if (round_ >= from && !strcmp(breaks, "stage")) longjmp(crash, 1);
     return 4;
 }
 enum result reader_read(enum topic topic, struct text *out) {
     if (round_ >= from && !strcmp(breaks, topic_names[topic])) longjmp(crash, 1);
     out->n = 0, out->full = 0;
+    if (replay()) {
+        if (topic == RUN) put(out, "\"on\":%s", menu() ? "false" : "true");
+        else put(out, "\"fixture\":true");
+        return READ_OK;
+    }
     if (topic == RUN) put(out, "\"on\":true,\"time\":%d", round_);
     if (topic == BUILD) put(out, "\"weapons\":[[3,%d]],\"passives\":[]", round_);
     if (topic == OFFER) put(out, "\"open\":false");
@@ -41,19 +43,6 @@ void put(struct text *t, const char *format, ...) {
     t->n += (size_t)vsnprintf(t->s + t->n, TEXT_MAX - t->n, format, args);
     va_end(args);
 }
-ULONGLONG GetTickCount64(void) { return 1000; }
-BOOL KillTimer(HWND window, UINT_PTR id) { return (void)window, (void)id, timer = 0, 1; }
-BOOL WriteFile(HANDLE file, const void *data, DWORD size, DWORD *written, void *unused) {
-    return (void)file, (void)data, (void)unused, *written = size, 1;
-}
-// The slow part of the log: nobody who needs a lock may be kept waiting.
-BOOL FlushFileBuffers(HANDLE file) {
-    (void)file;
-    if (pthread_mutex_trylock(&lock) || pthread_mutex_trylock(&log_lock)) flushed_locked = 1;
-    else pthread_mutex_unlock(&lock), pthread_mutex_unlock(&log_lock);
-    return 1;
-}
-
 int main(int argc, char **argv) {
     breaks = argc > 1 ? argv[1] : "";
     from = argc > 2 ? atoi(argv[2]) : 0;
