@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "warhammer-survivors",
+  "name": "Warhammer Survivors",
+  "version": "0.2.1",
+  "author": "Thor • based on Simon Holmes’ companion",
+  "description": "Live loadout, level-up choices, evolution hints, stage discoveries and upcoming events for player one.",
+  "games": [{ "steam": 3669620 }],
+  "page": "page/index.html",
+  "link": {
+    "listen": "tcp://127.0.0.1:29620",
+    "framing": "lines",
+    "token": true
+  },
+  "install": {
+    "files": [
+      { "from": "game/version.dll", "to": "version.dll" },
+      {
+        "from": "game/warhammer-survivors-companion.log",
+        "to": "warhammer-survivors-companion.log"
+      }
+    ],
+    "env": { "WINEDLLOVERRIDES": "version=n,b" }
+  },
+  "permissions": ["game-files:read"]
+}

@@ -1,0 +1,28 @@
+# Build outputs and local tools
+/game/
+/dist/
+/llvm-mingw-*/
+*.ddcompanion
+*.dll
+*.exe
+*.log
+*.zip
+*.tar.xz
+.DS_Store
+.env
+.env.*
+
+# Never commit a player's game files or saves
+/game-files/
+/WarhammerSurvivors_Data/
+*.assets
+*.resS
+*.resource
+*.dat
+SaveData*
+*.sav
+*.bak
+*.mp4
+*.MP4
+*.mov
+*.MOV
