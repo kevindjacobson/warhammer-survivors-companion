@@ -1,20 +1,21 @@
 ---
 name: Bug report
-about: Report a connection, display or game-data problem
+about: Report a connection problem, a missing choice or a mismatch between screens.
 ---
 
 ## What happened?
 
-Describe what you expected and what the companion showed. Include steps to reproduce it.
+Which stage and character were you playing? What did each screen show? Include the run time and the steps that led to the problem.
 
 ## Setup
 
 - Handheld and DroidDeck version
-- Game version and campaign
-- Companion version and game stamp from Setup
-- Stage, character and approximate run time
+- Campaign and game version
+- Companion version and game stamp on the Setup tab
 - Hints on or off
 
-## Evidence
+## Screenshots or log
 
-If a choice is missing, a picture of both screens at the same moment helps. For a connection problem, include relevant lines from the companion log before relaunching. Remove personal details. Please keep saves, full game files and account information out of this issue.
+For a missing choice, capture both screens before you pick an upgrade. For a connection problem, copy the relevant lines from `warhammer-survivors-companion.log` before you relaunch the game.
+
+Remove account details. Keep your save and game files private.

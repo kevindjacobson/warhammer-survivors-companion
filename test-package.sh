@@ -1,5 +1,4 @@
 #!/bin/sh
-# Exercise the packager in a disposable copy. No game files required.
 set -eu
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)

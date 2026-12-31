@@ -1,4 +1,3 @@
-// Fill the same timeline for a local test server or a self-contained HTML file.
 import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const code = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");

@@ -10,8 +10,6 @@ const char *const topic_names[TOPICS] = {"run", "build", "offer", "pool", "items
 static struct il2cpp il;
 static const char *missing;
 
-// ---- text
-
 void put(struct text *t, const char *format, ...) {
     if (t->full) return;
     va_list args;
@@ -22,7 +20,6 @@ void put(struct text *t, const char *format, ...) {
     else t->n += (size_t)n;
 }
 
-// A game string as JSON text without the quotes. Broken surrogate pairs become "?".
 static void put_string(struct text *t, void *string) {
     int32_t length = il.string_length(string);
     const uint16_t *s = il.string_chars(string);
@@ -40,46 +37,41 @@ static void put_string(struct text *t, void *string) {
     }
 }
 
-// ---- values that look wrong
-
-#define NONE INT32_MIN // a number that is not there: never sent, and nothing wrong with it
+#define NONE INT32_MIN
 #define ODD_MAX 32
 static const char *odd[ODD_MAX];
 static int odd_count, odd_told;
 
-// Names are compared as pointers: each place in the code has its own text.
 static void reject(const char *what) {
     for (int i = 0; i < odd_count; i++)
-        if (odd[i] == what) return;
+        if (!strcmp(odd[i], what)) return;
     if (odd_count < ODD_MAX) odd[odd_count++] = what;
 }
 const char *reader_rejected(void) { return odd_told < odd_count ? odd[odd_told++] : NULL; }
 
 static int in(int32_t value, int32_t low, int32_t high) { return value >= low && value <= high; }
-// Within its range, or noted for the log and left out.
 static int sane(const char *what, int32_t value, int32_t low, int32_t high) {
     if (in(value, low, high)) return 1;
     if (value != NONE) reject(what);
     return 0;
 }
 
-// ---- objects
-// Each place in the code that names a field looks its position up once and keeps it. A field sits at the same
-// position in every subclass, so one lookup is enough. A null object gives null or NONE, never a crash.
+enum lookup { UNCHECKED, RESOLVED, UNAVAILABLE };
 
+// Inherited fields keep their offset in subclasses.
 struct slot {
     size_t at;
-    int state; // 0 not looked up, 1 found, 2 not in this version
+    enum lookup state;
 };
 
 static char *member(void *object, const char *name, struct slot *slot) {
     if (!object) return NULL;
-    if (!slot->state) {
+    if (slot->state == UNCHECKED) {
         void *field = il.class_get_field_from_name(il.object_get_class(object), name);
-        slot->state = field ? 1 : 2;
+        slot->state = field ? RESOLVED : UNAVAILABLE;
         if (field) slot->at = il.field_get_offset(field);
     }
-    if (slot->state == 2) {
+    if (slot->state == UNAVAILABLE) {
         missing = name;
         return NULL;
     }
@@ -118,7 +110,7 @@ static int32_t array_length(void *array) { return array ? *(int32_t *)((char *)a
 static char *array_data(void *array) { return (char *)array + 0x20; }
 
 struct list {
-    char *data; // whole numbers, objects or small structs, one after the other
+    char *data;
     int count;
 };
 static struct list list_of(void *list) {
@@ -146,8 +138,6 @@ static int32_t entry_hash(char *entry) { return *(int32_t *)entry; }
 static int32_t entry_key(char *entry) { return *(int32_t *)(entry + 8); }
 static void *entry_object(char *entry) { return *(void **)(entry + 16); }
 
-// ---- the game
-
 static void *image_of(const char *wanted) {
     size_t count = 0, length = strlen(wanted);
     void **assemblies = il.domain_get_assemblies(il.domain_get(), &count);
@@ -159,32 +149,31 @@ static void *image_of(const char *wanted) {
     return NULL;
 }
 
-// Static fields of a class. The class is looked up once; its fields each once, like those of objects.
 struct holder {
     const char *space, *name;
     void *klass;
-    int state;
+    enum lookup state;
 };
 static struct holder gm = {.space = "VampireSurvivors.Framework", .name = "GM"};
 static struct holder selectable = {.space = "UnityEngine.UI", .name = "Selectable"};
 
 static void *static_object(struct holder *h, const char *name, struct slot *slot) {
-    if (!h->state) {
+    if (h->state == UNCHECKED) {
         void *image = image_of(h == &selectable ? "UnityEngine.UI" : "VampireSurvivors.Runtime");
         if (!image) return NULL; // the engine is still loading
         h->klass = il.class_from_name(image, h->space, h->name);
-        h->state = h->klass ? 1 : 2;
+        h->state = h->klass ? RESOLVED : UNAVAILABLE;
     }
-    if (h->state == 2) {
+    if (h->state == UNAVAILABLE) {
         missing = h->name;
         return NULL;
     }
-    if (!slot->state) {
+    if (slot->state == UNCHECKED) {
         void *field = il.class_get_field_from_name(h->klass, name);
-        slot->state = field ? 1 : 2;
+        slot->state = field ? RESOLVED : UNAVAILABLE;
         if (field) slot->at = il.field_get_offset(field);
     }
-    if (slot->state == 2) {
+    if (slot->state == UNAVAILABLE) {
         missing = name;
         return NULL;
     }
@@ -201,7 +190,6 @@ static void *static_object(struct holder *h, const char *name, struct slot *slot
 static void *alive(void *object) { return object && PTR(object, "m_CachedPtr") ? object : NULL; }
 
 static void *core(void) { return alive(STATIC(gm, "Core")); }
-// Player one. In co-op the others are not followed.
 static void *hero(void) {
     struct list players = list_of(PTR(core(), "_mainCharacters"));
     return players.count ? alive(object_at(players, 0)) : NULL;
@@ -225,11 +213,8 @@ static void *config(int *in_adventure) {
     return data ? data : PTR(options, "_mainGameConfig");
 }
 
-// What the big tables were last read for. Compared, never followed.
 static void *run_now, *items_for, *chests_for;
 static int32_t stage_now, chests_stage;
-// Everything the level-ups of this run could offer so far. A reroll takes its cards off the game's list for a while.
-// ---- topics
 
 void reader_start(const struct il2cpp *functions) { il = *functions; }
 const char *reader_missing(void) { return missing; }
@@ -239,7 +224,7 @@ int reader_stage(void) {
     missing = NULL;
     void *game = core();
     if (missing) reject("the game's main object: this version calls it something else");
-    if (gm.state != 1) return 2;
+    if (gm.state != RESOLVED) return 2;
     run_now = hero() ? game : NULL;
     if (!run_now) items_for = chests_for = NULL; // the next run may lie at the same place in memory
     stage_now = run_now ? INT(alive(PTR(game, "_stage")), "_stageType") : 0;
@@ -292,7 +277,7 @@ static void put_rounds(struct text *out, void *mods) {
 }
 
 static enum result read_run(struct text *out) {
-    static struct text last; // what a run that is over ended with
+    static struct text last;
     void *game = core(), *player = hero();
     if (!game || !player) {
         put(out, "\"on\":false%s", last.s);
@@ -320,7 +305,7 @@ static enum result read_run(struct text *out) {
     void *save = config(&in_adventure);
     if (save) {
         float gold = FLOAT(save, AUTO("RunCoins"));
-        if (isfinite(gold) && gold >= 0 && gold < 2e9f) put(&last, ",\"gold\":%d", (int)gold);
+        if (isfinite(gold) && gold >= 0 && gold < 2e9f) put(&last, ",\"gold\":%d", (int)roundf(gold));
         else if (!missing) reject("run: gold");
         put_number(&last, "kills", "run: kills", INT(save, AUTO("RunEnemies")), 2000000000);
     }
@@ -490,7 +475,6 @@ static void put_item(struct text *out, int32_t id, struct list levels) {
     put_quoted(out, "texture", "items: sheet", PTR(first, AUTO("texture")));
     put_quoted(out, "art", "items: picture", PTR(first, AUTO("frameName")));
     if (BOOL(first, AUTO("isPowerUp"))) put(out, ",\"passive\":true");
-    // Not readable counts as hidden: rather too little on the page than something the game keeps secret.
     char *hidden = MEMBER(first, AUTO("hidden")), *always = MEMBER(first, AUTO("alwaysHidden"));
     if (!hidden || *hidden || !always || *always) put(out, ",\"hidden\":true");
     if (BOOL(first, AUTO("isSpecialOnly"))) put(out, ",\"found\":true");
@@ -576,7 +560,13 @@ static enum result read_map(struct text *out) {
                 put_quoted(out, "art", "map frame", PTR(entry, AUTO("frameName")));
             } else if (kind == 1) {
                 struct list levels = list_of(entry);
-                if (levels.count) name = PTR(object_at(levels, 0), AUTO("charName"));
+                if (levels.count) {
+                    void *character = object_at(levels, 0);
+                    name = PTR(character, AUTO("charName"));
+                    void *surname = PTR(character, AUTO("surname"));
+                    if (surname && il.string_length(surname))
+                        put_quoted(out, "surname", "rescue surname", surname);
+                }
             } else name = PTR(entry, AUTO("name"));
             put_quoted(out, "name", "map name", name);
             put(out, "}");
@@ -675,6 +665,5 @@ enum result reader_read(enum topic topic, struct text *out) {
         reject("a whole topic: too long to send");
         return READ_LATER;
     }
-    // Part of a topic can be missing for good and the rest still be right: the page shows what it gets.
     return result == READ_LATER && missing ? READ_NEVER : result;
 }

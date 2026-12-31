@@ -1,5 +1,3 @@
-// The real main.c with a reader that crashes when told to. Prints every message the page would get.
-//   main-harness <what crashes: "stage" or a topic> <from which tick>
 #include "bridge.h"
 
 const char *const topic_names[TOPICS] = {"run", "build", "offer", "pool", "items", "chests", "map"};

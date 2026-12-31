@@ -1,4 +1,3 @@
-// Use the real publication and framing code, with stdout in place of the socket.
 #include <stdio.h>
 #include <sys/socket.h>
 static ssize_t to_page(int socket, const void *data, size_t size, int flags) {
@@ -16,7 +15,6 @@ BOOL KillTimer(HWND window, UINT_PTR id) { return (void)window, (void)id, timer 
 BOOL WriteFile(HANDLE file, const void *data, DWORD size, DWORD *written, void *unused) {
     return (void)file, (void)data, (void)unused, *written = size, 1;
 }
-// The slow part of the log: nobody who needs a lock may be kept waiting.
 BOOL FlushFileBuffers(HANDLE file) {
     (void)file;
     if (pthread_mutex_trylock(&lock) || pthread_mutex_trylock(&log_lock)) flushed_locked = 1;

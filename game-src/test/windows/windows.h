@@ -1,4 +1,3 @@
-// Just enough of Windows for main-harness.c to compile main.c on a Mac or Linux. Only what the test runs does anything.
 #pragma once
 #include <pthread.h>
 #include <setjmp.h>

@@ -27,6 +27,7 @@ for (const campaign of ["aos", "40k"]) {
       ["Armand", "Leadbelcher"],
     );
     assert.deepEqual(discovered.find((m) => m.t === "pool").collected, [5]);
+    assert.equal(discovered.find((m) => m.t === "map").missing[0].surname, "Callis");
   }
   const offers = (steps) => steps.filter((s) => s.input.startsWith("offer"));
   assert.notDeepEqual(offers(steps), offers(make(40001)));

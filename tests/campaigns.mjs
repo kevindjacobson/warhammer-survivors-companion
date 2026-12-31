@@ -1,4 +1,3 @@
-// Only these six yes/no flags leave the optional local SaveData reader.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 
@@ -41,8 +40,6 @@ export function progress(data, campaign) {
   }, 0);
 }
 
-// The seed changes the positions of the four simulated cards. Choose by item,
-// then record the slot and game time so every run has reproducible inputs.
 export function replay(binary, campaign, seed, mask = 0) {
   let rng = seed;
   const commands = ["menu", "start", "time 45"];

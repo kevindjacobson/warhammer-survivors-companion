@@ -1,8 +1,3 @@
-// version.dll in the game's folder: hands the real version.dll's functions on, and tells DroidDeck what happens in
-// the game. It reads only. Every failure ends the same way: a line in the log, and the game carries on.
-//
-//   worker thread:  finds the window -> hooks its message queue once -> talks to DroidDeck
-//   game thread:    a timer twice a second, between frames -> reader.c -> plain text, handed over under a lock
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -12,19 +7,17 @@
 
 #include "reader.h"
 
-#define VERSION "0.2.3"
+#define VERSION "0.2.4"
 #ifndef SOURCE_HASH
 #define SOURCE_HASH "unknown"
 #endif
 #define GAME L"WarhammerSurvivors.exe"
 #define LOG_MAX (64 * 1024)
-#define EARLY_MS 20000 // a start that ends before this counts as a crash
+#define EARLY_MS 20000
 #define EARLY_MAX 3
 #define STRIKES 3
 
 __attribute__((used)) static const char source_hash[] = "warhammer-survivors-companion source " SOURCE_HASH;
-
-// ---- the real version.dll
 
 #define FORWARD(X)                                                                                                  \
     X(GetFileVersionInfoA) X(GetFileVersionInfoByHandle) X(GetFileVersionInfoExA) X(GetFileVersionInfoExW)          \
@@ -56,11 +49,9 @@ static FARPROC real(const char *name) {
 FORWARD(X)
 #undef X
 
-// ---- log: warhammer-survivors-companion.log beside the game. The first line counts starts that ended early.
-
-static WCHAR folder[MAX_PATH]; // the game's, with a backslash at the end
+static WCHAR folder[MAX_PATH];
 static HANDLE log_file = INVALID_HANDLE_VALUE;
-static CRITICAL_SECTION log_lock; // its own: writing a file must not hold up the game thread at the shared lock
+static CRITICAL_SECTION log_lock;
 static ULONGLONG started;
 
 static void log_line(const char *format, ...) {
@@ -93,7 +84,6 @@ static void write_early(int count) {
     FlushFileBuffers(log_file); // slow on some drives, so after the lock: the game thread logs too
 }
 
-// Starts a new log. Returns how many starts in a row ended early before this one.
 static int open_log(void) {
     WCHAR path[MAX_PATH + 32];
     lstrcpyW(path, folder);
@@ -110,27 +100,23 @@ static int open_log(void) {
     return early;
 }
 
-// ---- what both threads share, under the lock
-
 static CRITICAL_SECTION lock;
 struct shared {
     char *body;
-    unsigned version; // goes up with every change; 0: never read
+    unsigned version;
 };
 static struct shared latest[TOPICS];
-static char off[TOPICS][96]; // what was not found, for the page
-static int refresh[TOPICS];  // first successful read of each run, game thread only
-static int gone[TOPICS];     // not read any more. Game thread only
+static char off[TOPICS][96];
+static int force_publish[TOPICS];
+static int gone[TOPICS];
 static int stage = 1, braked;
 static unsigned hello_version = 1;
-static LONG slowest_us;
-static const char *build = NULL; // the game version this was made for, once recognised
-static unsigned build_stamp;     // which build it is, known or not
-static volatile LONG watching; // DroidDeck is connected
+static LONG reported_slow_us;
+static const char *build = NULL;
+static unsigned build_stamp;
+static volatile LONG watching;
 static volatile LONG timer_runs;
-static volatile LONG stopped; // gave up on something the page stands on: no more beats, so the page says it is old
-
-// ---- game thread
+static volatile LONG stopped;
 
 static __declspec(noinline) enum result guarded_read(enum topic topic, struct text *out, int *crashed) {
     __try {
@@ -160,10 +146,10 @@ static void report(enum topic topic, const char *why) {
 
 static void publish(enum topic topic, const struct text *text) {
     struct shared *s = &latest[topic];
-    if (!refresh[topic] && s->body && !strcmp(s->body, text->s)) return;
+    if (!force_publish[topic] && s->body && !strcmp(s->body, text->s)) return;
     char *copy = _strdup(text->s);
     if (!copy) return;
-    refresh[topic] = 0;
+    force_publish[topic] = 0;
     EnterCriticalSection(&lock);
     char *old = s->body;
     s->body = copy;
@@ -179,10 +165,10 @@ static void CALLBACK tick(HWND window, UINT message, UINT_PTR id, DWORD now) {
     static LARGE_INTEGER frequency;
     InterlockedExchange(&timer_runs, 1);
     if (!watching) return;
-    if (stage_strikes >= STRIKES || stopped) { // the rest too: any line would make the page look alive again
+    if (stage_strikes >= STRIKES || stopped) {
         KillTimer(NULL, id);
         InterlockedExchange(&stopped, 1);
-        log_line("gave up reading the game");
+        log_line("reader stopped after repeated failures");
         return;
     }
     if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
@@ -193,10 +179,8 @@ static void CALLBACK tick(HWND window, UINT message, UINT_PTR id, DWORD now) {
     if (crashed) log_line("reading the stage failed (%d of %d)", ++stage_strikes, STRIKES);
     else stage_strikes = 0;
     if (reached != stage && !crashed) {
-        // The page releases the last run when a new one starts. Even an
-        // identical build or stage must arrive again once it is available.
         if (reached == 4)
-            for (int t = 0; t < TOPICS; ++t) refresh[t] = 1;
+            for (int t = 0; t < TOPICS; ++t) force_publish[t] = 1;
         EnterCriticalSection(&lock);
         stage = reached;
         hello_version++;
@@ -206,41 +190,37 @@ static void CALLBACK tick(HWND window, UINT message, UINT_PTR id, DWORD now) {
     turn++;
     if (reached >= 3)
         for (int t = 0; t < TOPICS; t++) {
-            if (gone[t] || !reader_due(t, turn, !refresh[t] && latest[t].body != NULL)) continue;
+            if (gone[t] || !reader_due(t, turn, !force_publish[t] && latest[t].body != NULL)) continue;
             crashed = 0;
             enum result result = guarded_read(t, &text, &crashed);
             if (crashed) {
                 log_line("reading %s failed (%d of %d)", topic_names[t], ++strikes[t], STRIKES);
-                if (strikes[t] >= STRIKES) gone[t] = 1, report(t, "it kept failing");
+                if (strikes[t] >= STRIKES) gone[t] = 1, report(t, "repeated read failures");
                 continue;
             }
             strikes[t] = 0;
             for (const char *odd; (odd = reader_rejected());) log_line("left out, looks wrong: %s", odd);
             if (result == READ_OK) publish(t, &text);
             if (result == READ_NEVER) gone[t] = 1;
-            // One missing name costs one detail; the rest of the topic goes on.
             if (reader_missing() && !off[t][0]) report(t, reader_missing());
         }
     if (gone[RUN] || gone[BUILD] || gone[OFFER]) InterlockedExchange(&stopped, 1);
     QueryPerformanceCounter(&end);
     LONG us = (LONG)((end.QuadPart - begin.QuadPart) * 1000000 / frequency.QuadPart);
-    if (us > slowest_us + slowest_us / 2) { // only when it matters: every change is a message
-        slowest_us = us;
+    if (us > reported_slow_us + reported_slow_us / 2) {
+        reported_slow_us = us;
         EnterCriticalSection(&lock);
         hello_version++;
         LeaveCriticalSection(&lock);
-        log_line("slowest read so far: %ld microseconds", us);
+        log_line("slow read: %ld microseconds", us);
     }
 }
 
-// Runs once inside the game's message loop, between two frames, to start the timer on that thread.
 static LRESULT CALLBACK on_message(int code, WPARAM wparam, LPARAM lparam) {
     static LONG done;
     if (code >= 0 && !InterlockedExchange(&done, 1)) SetTimer(NULL, 0, 500, tick);
     return CallNextHookEx(NULL, code, wparam, lparam);
 }
-
-// ---- worker thread
 
 static BOOL CALLBACK pick_window(HWND window, LPARAM found) {
     DWORD process;
@@ -251,8 +231,6 @@ static BOOL CALLBACK pick_window(HWND window, LPARAM found) {
     return FALSE;
 }
 
-// Every build of the game's code carries its own stamp. Names are looked up in any version; this only tells the page
-// whether anyone has checked them in this one.
 static void recognise(HMODULE game) {
     static const struct { unsigned stamp, size; const char *name; } known[] = {KNOWN_BUILDS};
     const char *base = (const char *)game;
@@ -266,10 +244,9 @@ static void recognise(HMODULE game) {
     build_stamp = stamp;
     hello_version++;
     LeaveCriticalSection(&lock);
-    log_line("game code %08x, size %08x: %s", stamp, size, name ? name : "a version nobody has checked yet; names are looked up and what is missing is left out");
+    log_line("game code %08x, size %08x: %s", stamp, size, name ? name : "unrecognized build, checking fields at runtime");
 }
 
-// Gets the timer going. Returns 0 when this game cannot be read.
 static int start_timer(void) {
     HMODULE game = GetModuleHandleW(L"GameAssembly.dll");
     struct il2cpp functions;
@@ -357,7 +334,7 @@ static int send_hello(SOCKET s) {
     add(&m, "]%s", braked ? ",\"brake\":true" : "");
     if (build) add(&m, ",\"game\":\"%s\"", build);
     if (build_stamp) add(&m, ",\"stamp\":\"%08x\"", build_stamp);
-    if (slowest_us) add(&m, ",\"slowUs\":%ld", slowest_us);
+    if (reported_slow_us) add(&m, ",\"slowUs\":%ld", reported_slow_us);
     LeaveCriticalSection(&lock);
     int ok = m.s && send_topic(s, "hello", m.s);
     free(m.s);
@@ -389,7 +366,6 @@ static int closed(SOCKET s) {
     return select(0, &ready, NULL, NULL, &none) > 0 && recv(s, scrap, sizeof scrap, 0) <= 0;
 }
 
-// The game has lived long enough: this start was not an early exit.
 static void note_calm(void) {
     static LONG calm;
     if (!braked && GetTickCount64() - started > EARLY_MS && !InterlockedExchange(&calm, 1)) write_early(0);
@@ -434,7 +410,7 @@ static void talk(SOCKET s) {
 static DWORD WINAPI worker(void *unused) {
     (void)unused;
     char port[8] = {0}, token[256] = {0};
-    if (!GetEnvironmentVariableA("DROIDDECK_COMPANION_PORT", port, sizeof port)) return 0; // not started by DroidDeck: do nothing at all
+    if (!GetEnvironmentVariableA("DROIDDECK_COMPANION_PORT", port, sizeof port)) return 0;
     DWORD n = GetEnvironmentVariableA("DROIDDECK_COMPANION_TOKEN", token, sizeof token);
     if (!atoi(port) || !n || n >= sizeof token) return 0;
 
@@ -486,7 +462,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void *reserved) {
     DisableThreadLibraryCalls(self);
     DWORD n = GetModuleFileNameW(NULL, folder, MAX_PATH);
     WCHAR *name = n && n < MAX_PATH ? wcsrchr(folder, L'\\') : NULL;
-    if (!name || lstrcmpiW(name + 1, GAME)) return TRUE; // the crash reporter and other programs: only hand on
+    if (!name || lstrcmpiW(name + 1, GAME)) return TRUE;
     name[1] = 0;
     HMODULE pinned;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)(void *)DllMain, &pinned);

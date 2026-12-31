@@ -80,13 +80,13 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;max-width:450px;font-size:11px}
 <aside aria-label="Replay controls">
 <label>Campaign<select id="campaign"><option value="aos">Age of Sigmar</option><option value="40k">Warhammer 40,000</option></select></label>
 <div class="choice"><label>Progress<select id="profile"></select></label><label>Seed<select id="seed"></select></label></div>
-<div class="rail"><div class="caps">Jump to a moment</div><div id="moments"></div></div>
-<p id="hint">Use Back and Next or the arrow keys. Tap the preview to inspect gear, recipes and events.</p>
+<div class="rail"><div class="caps">Run timeline</div><div id="moments"></div></div>
+<p id="hint">Use the arrow keys to step through the run. Tap a weapon to see its level.</p>
 <label class="file">Load local icons…<input type="file" id="art" accept=".assets"></label>
-<p id="artInfo">Use your game’s resources.assets file to replace initials with item icons.</p>
+<p id="artInfo">Choose resources.assets from the game folder to see item icons.</p>
 </aside>
 </div>
-<footer><p>The seed controls simulated level-up choices. This replay runs locally and never writes to your save.</p><!-- license --></footer>
+<footer><p>The seed sets the order of the four simulated choices. The replay needs no save file.</p><!-- license --></footer>
 </main>
 <script>
 "use strict";
@@ -121,7 +121,7 @@ function change() {
    const card=pick?step.messages.find(m=>m.t==="offer").cards[pick-1].id:null;
    const item=card?run.steps[1].messages.find(m=>m.t==="items").list.find(x=>x.id===card).name:null;
    b.dataset.step=i;
-   b.innerHTML="<time>"+clock(t)+"</time><span>"+(item|| (action==="end"?"Last run":t===45?"Opening build":"Chest window"))+"</span>"+(item?"<b>Slot "+pick+"</b>":"");
+   b.innerHTML="<time>"+clock(t)+"</time><span>"+(item|| (action==="end"?"Last run":t===45?"Opening build":"Boss due"))+"</span>"+(item?"<b>Slot "+pick+"</b>":"");
    b.onclick=()=>go(i,true);
    $("moments").appendChild(b);
  }
@@ -131,7 +131,7 @@ function go(index,reset=false) {
  range.value=String(index);
  const i=Number(range.value);
  const [action,n]=run.steps[i].input.split(" ");
- const name=i===Number(range.max)?"New run":action==="time"&&n==="60"?"Chest window":steps[action]+(action==="pick"?n:"");
+ const name=i===Number(range.max)?"New run":action==="time"&&n==="60"?"Boss due":steps[action]+(action==="pick"?n:"");
  $("step").innerHTML=name+"<small>Step "+(i+1)+" of "+run.steps.length+"</small>";
  $("next").disabled=i===run.steps.length-1;
  $("back").disabled=!i;

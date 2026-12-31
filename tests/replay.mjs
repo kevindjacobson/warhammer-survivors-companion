@@ -1,5 +1,3 @@
-// A private loopback fixture. Only an explicit set of UI files and the optional
-// local icon source are served. SaveData is never a route or a browser input.
 import { execFileSync, spawn } from "node:child_process";
 import {
   openSync,
@@ -92,7 +90,6 @@ for (const path of pages) {
     : local(name);
   files.set("/" + name, content);
 }
-// Reject accidentally swapped --save and --assets arguments before binding a port.
 if (args.assets) {
   const header = Buffer.alloc(48);
   if (!statSync(args.assets).isFile()) throw Error("Expected a local resources.assets file");

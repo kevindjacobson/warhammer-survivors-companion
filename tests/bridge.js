@@ -1,4 +1,3 @@
-// Stand-in for the local Android transport only. No game or device inputs.
 window.droiddeck = {
   onStatus() {},
   gameFileUrl: () => parent.artUrl || (window.withArt ? "/icons" : new Promise(() => {})),

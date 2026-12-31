@@ -8,7 +8,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-# Explicit inputs keep personal files and local test data out of releases.
 files = [
     "LICENSE", "NOTICES.md", "companion.json",
     "game/version.dll", "game/warhammer-survivors-companion.log",
@@ -23,6 +22,5 @@ for name in files:
 
 with zipfile.ZipFile(sys.argv[1], "w") as package:
     for name in files:
-        # A fixed timestamp makes repeat builds comparable.
         package.writestr(zipfile.ZipInfo(name), Path(name).read_bytes(), zipfile.ZIP_DEFLATED)
 PY

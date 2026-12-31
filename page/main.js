@@ -1,8 +1,8 @@
 import { readIcons, iconFor } from "./art/icons.js";
-import { gear, nameOf, secret } from "./logic/gear.js";
+import { gear, itemIndex, nameOf, secret } from "./logic/gear.js";
 import { recipes, recipeHint } from "./logic/recipes.js";
 import { choices } from "./logic/choices.js";
-import { ahead, clock, countdown, timeline } from "./logic/chests.js";
+import { clock, countdown, stageSchedule } from "./logic/chests.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (x) =>
@@ -27,17 +27,15 @@ try {
 const brand =
   '<div class="brand"><svg viewBox="0 0 90 46" fill="currentColor"><path d="M42 2h6v8h-6zM27 11h36v4H27zm14 6h8v19l-4 9-4-9zM0 5l25 6v6h12v5L7 13zm10 12 27 9v5l-21-8zm10 11 17 7v5l-12-6zM90 5l-25 6v6H53v5l30-9zM80 17l-27 9v5l21-8zM70 28l-17 7v5l12-6z"/></svg>Warhammer Survivors</div>';
 const heading = (s) => "<h2>" + esc(s) + "</h2>";
-// Keep the ticking text separate so the cards and scroll position survive each tick.
 function scheduleHeading(title) {
   return "<h2>" + esc(title) + '<span id="chest"></span></h2>';
 }
-function chestText(next, full) {
+function chestText(next) {
   if (!next) return "";
-  const name = (next.maybe ? "Possible " : "") +
-    (full ? "evolution chest" : "chest");
-  if (next.now) return name + " now";
-  if (next.inSeconds == null) return name + " at " + clock(next.at * 60);
-  return name + " in " + countdown(next.inSeconds);
+  const chest = next.maybe ? "Possible evolution chest" : "Evolution chest";
+  if (next.now) return chest + " · Boss due now";
+  if (next.inSeconds == null) return chest + " · Boss at " + clock(next.at * 60);
+  return chest + " · Boss in " + countdown(next.inSeconds);
 }
 const para = (s) => "<p>" + esc(s) + "</p>";
 const stat = (name, value) =>
@@ -68,12 +66,12 @@ function setup() {
                 "Run connected",
               ][n];
   const help = h?.brake
-    ? "Turn the companion off and on after three early exits."
+    ? "The game closed early three times. Turn the companion off and back on."
     : n >= 3
       ? state.run?.on
-        ? "Player one · Read-only link"
-        : "Start a run on the upper screen. Your build will appear here."
-      : "Launch Warhammer Survivors with this package enabled.";
+        ? "Tracking player one"
+        : "Start a mission on the top screen."
+      : "Enable the companion in DroidDeck and launch the game.";
   return (
     '<div class="hero"><b>' +
     label +
@@ -88,12 +86,12 @@ function setup() {
     (hints ? "ON" : "OFF") +
     "</strong></button>" +
     para(
-      "Tap gear for its level or a recipe for its requirements. Stage lists show uncollected unlocks, including any that need prerequisites.",
+      "Hints show evolution recipes, boss times and missing discoveries.",
     ) +
     (h?.off?.length ? para("Unavailable · " + h.off.join(" · ")) : "") +
     para(
       "Companion " +
-        (h?.mod ?? "0.2.3") +
+        (h?.mod ?? "0.2.4") +
         (h?.stamp ? " · Game " + h.stamp : "") +
         " · " +
         artStatus,
@@ -184,7 +182,14 @@ function discoveries(compact = false) {
     return para("Reading stage discoveries…");
   if (!m.missing.length)
     return row("Stage discoveries", m.total ? "All found" : "None listed");
-  const name = (x) => x.name || x.kind + " #" + x.id;
+  const name = (x) => {
+    if (!x.name) return x.kind + " #" + x.id;
+    if (compact && x.kind === "Relic" && state.run.name) {
+      const suffix = " - " + stageName(state.run.name);
+      if (x.name.endsWith(suffix)) return x.name.slice(0, -suffix.length);
+    }
+    return compact || !x.surname ? x.name : x.name + " " + x.surname;
+  };
   if (compact) {
     const one = m.missing.length === 1 && m.missing[0];
     return (
@@ -243,7 +248,7 @@ function build(g, b, events, final) {
     "</div></div>";
   const list = recipes(g);
   html += scheduleHeading("Evolutions");
-  if (!list.length) return html + para("No evolution for the current loadout.");
+  if (!list.length) return html + para("No matching evolutions.");
   html += '<div class="recipes">';
   let explanation = "";
   for (const r of list) {
@@ -285,9 +290,9 @@ function waves(events) {
   return (
     '<div class="next">' +
     scheduleHeading("Next event") +
-    (events.length ? row(events[0].name, clock(events[0].at)) : para("No further events listed.")) +
+    (events.length ? row(events[0].name, clock(events[0].at)) : para("No more events")) +
     "</div>" +
-    heading("Stage schedule · estimated") +
+    heading("Estimated times") +
     events
       .slice(1)
       .map((e) => row(e.name, clock(e.at)))
@@ -298,7 +303,7 @@ function waves(events) {
 }
 function offer(g, cards) {
   return (
-    heading("Level up · choose on the top screen") +
+    heading("Choose an upgrade on the top screen") +
     choices(g, cards, hints)
       .map(({ card: c, next, leads, best }, i) => {
         const gear = c.kind === "gear",
@@ -354,8 +359,9 @@ function draw() {
   const tab =
     cards && auto ? "Level up" : tabs.includes(selected) ? selected : tabs[0];
   const g = b && gear(items, b, state.pool),
-    schedule = live && hints && (tab === "Build" || tab === "Ahead"),
-    events = schedule && timeline(r, state.chests);
+    schedule = live && hints && (tab === "Build" || tab === "Ahead")
+      ? stageSchedule(r, state.chests)
+      : undefined;
   show(
     "strip",
     live || final
@@ -367,27 +373,25 @@ function draw() {
       : brand,
   );
   $("warning").hidden = !live || (!stale && status === "connected");
-  $("warning").textContent = "Link interrupted · Last known values";
+  $("warning").textContent = "Connection lost. Stats may be out of date.";
   show(
     "panel",
     tab === "Setup"
       ? setup()
       : tab === "Ahead"
-        ? waves(events)
+        ? waves(schedule?.events)
         : tab === "Level up" && g
           ? offer(g, state.offer.cards)
-          : build(g, b, events, final),
+          : build(g, b, schedule?.events, final),
   );
-  const chest = schedule && $("chest");
+  const chest = $("chest");
   if (chest) {
-    const next = ahead(r, state.chests)?.next;
-    const label = chestText(next, tab === "Ahead");
+    const label = chestText(schedule?.next);
     if (label !== chest.textContent) chest.textContent = label;
   }
   if (tab !== current) $("panel").scrollTop = 0;
 
   current = tab;
-  $("tabs").hidden = tabs.length === 1;
   $("tabs").style.display = tabs.length > 1 ? "flex" : "none";
   show(
     "tabs",
@@ -461,8 +465,6 @@ deck?.onMessage((raw) => {
   // Stage and stat fields can disappear before the last sample as a scene unloads.
   if (m.t === "run" && m.on === false && state.run) m = { ...state.run, ...m };
   if (m.t === "run" && state.run?.on !== m.on) {
-    // The reader keeps the last stats and equipment until the next mission.
-    // A fresh process sends only {on:false} before its first run.
     delete state.offer;
     if (m.on) delete state.build;
     delete state.map;
@@ -474,7 +476,7 @@ deck?.onMessage((raw) => {
     focusId = undefined;
     detail = "";
   }
-  if (m.t === "items") items = new Map(m.list.map((x) => [x.id, x]));
+  if (m.t === "items") items = itemIndex(m.list);
   state[m.t] = m;
   draw();
 });
@@ -497,7 +499,7 @@ async function loadArt() {
       draw();
       return;
     } catch {
-      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
     }
   }
   artStatus = "Icons unavailable";

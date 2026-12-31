@@ -1,6 +1,3 @@
-// A made-up game in memory, with synthetic field positions, so that
-// reader.c runs on a Mac or Linux. Prints one line per topic: <topic> <result> <gap> <body>, then what was rejected.
-//   harness <situation>: run, levelup, menu, over, loading, reroll (then a new run), odd (values out of range), renamed (fields this version lacks)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -148,7 +145,7 @@ static void build(void) {
     GM.statics = calloc(1, 64);
     Selectable.statics = calloc(1, 64);
     Factory.statics = make(&Factory);
-    if (is("menu")) return; // the class is there, no run has been made yet
+    if (is("menu")) return;
     void *game = make(&Manager), *hero = make(&Hero), *weapons = make(&Equipped), *passives = make(&Equipped), *stage = make(&Stage), *data = make(&Data), *options = make(&Options), *save = make(&Save), *page = make(&Page), *view = make(&View);
     set(GM.statics, 0, game);
     set(game, 0x90, options);
@@ -165,7 +162,7 @@ static void build(void) {
     num(hero, 0x2FC, 1);
     num(hero, 0x2F8, 6);
     void *gone = held(KNIFE, 3);
-    set(gone, 0x10, NULL); // destroyed, only the shell is left
+    set(gone, 0x10, NULL);
     set(weapons, 0x28, OBJECTS(held(WHIP, 8), gone, held(AXE, is("odd") ? -3 : 5)));
     set(passives, 0x28, OBJECTS(held(HEART, 2)));
     num(stage, 0x40, 11);
@@ -177,14 +174,14 @@ static void build(void) {
     if (is("run")) yes(save, 0x62);
     set(options, 0x50, make(&Save));
     set(options, 0x58, save);
-    set(options, 0x80, make(&Save)); // there, but no adventure is chosen in it
-    *(float *)((char *)save + 0x98) = 1234.5f;
+    set(options, 0x80, make(&Save));
+    *(float *)((char *)save + 0x98) = is("gold_down") ? 6.48f : 23.76f;
     num(save, 0xA4, 5678);
     set(save, 0x198, NUMBERS(WHIP, TEAR));
 
     struct table all = table(), stages = table();
     weapon(&all, WHIP, "Whip", "Whip.png", 8, TEAR);
-    entry(&all, -1, 99, (void *)8); // a freed entry; its pointer must never be followed
+    entry(&all, -1, 99, (void *)8);
     weapon(&all, AXE, "Axe \"\\", "Axe.png", 8, SPIRAL);
     yes(weapon(&all, HEART, "Hollow Heart", "HeartBlack.png", 5, 0), 0x101);
     yes(weapon(&all, CANDLE, "Candelabrador", NULL, 5, 0), 0x101);
@@ -229,7 +226,6 @@ static void build(void) {
     void *module = make(&Module);
     set(page, 0x238, module);
     if (is("four")) {
-        // Fourth choice is in the page model but not the three registered controls.
         set(page, 0x248, NUMBERS(AXE, KNIFE, HEART, CANDLE));
         set(limit, 0xF0, spiral);
         num(limit, 0x100, KNIFE);
@@ -245,8 +241,6 @@ static void build(void) {
 }
 
 #endif
-
-// ---- the il2cpp functions reader.c calls
 
 static int image;
 static void *domain_get(void) { return &image; }
@@ -299,7 +293,7 @@ int main(int argc, char **argv) {
     build();
     reader_start(&functions);
     show(1);
-    if (is("over")) { // back in the menu: Unity has destroyed the game object, the shell is still referenced
+    if (is("over")) {
         set(*(void **)GM.statics, 0x10, NULL);
         show(2);
     }
@@ -312,7 +306,7 @@ int main(int argc, char **argv) {
         set(game, 0x10, game);
         show(6);
     }
-    if (is("run")) show(3); // the big tables are not read again
+    if (is("run") || is("odd")) show(3);
     for (const char *odd; (odd = reader_rejected());) printf("rejected 1 - %s\n", odd);
     return 0;
 }

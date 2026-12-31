@@ -1,5 +1,3 @@
-// Reads the running game through its own il2cpp functions and writes the messages of src/protocol.ts.
-// No Windows code here: test/harness.c runs the same file on a Mac or Linux with a made-up game.
 #ifndef READER_H
 #define READER_H
 #include <stddef.h>
@@ -44,7 +42,6 @@ enum result {
     READ_NEVER, // this version of the game does not have it: see reader_missing()
 };
 
-// Game builds these names and meanings were checked with: {stamp, size, name} of GameAssembly.dll.
 #define KNOWN_BUILDS {0, 0, NULL}
 
 // Call these on the game's own thread only.

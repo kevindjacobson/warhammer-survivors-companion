@@ -1,12 +1,5 @@
-const Busy = Error;
 import { entries, headSize } from "./unity.js";
 
-/** Cuts pieces out of a long file while it comes in, so that the rest never has to stay in memory. */
-export async function pieces(url, wanted) {
-  return cut(await open(url), new Uint8Array(0), wanted);
-}
-
-/** Reads the file's list of objects, then only those that `choose` picks. */
 export async function objects(url, choose) {
   const reader = await open(url);
   let head = new Uint8Array(0);
@@ -27,7 +20,7 @@ export async function objects(url, choose) {
 
 async function open(url) {
   const answer = await fetch(url).catch(() => undefined);
-  if (!answer?.ok || !answer.body) throw new Busy(`cannot read ${url}`);
+  if (!answer?.ok || !answer.body) throw new Error("Cannot read the game file");
   return answer.body.getReader();
 }
 

@@ -1,4 +1,3 @@
-// Optional offline demo. There is deliberately no save or assets input here.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,4 +1,3 @@
-// Replay the native messages against the unmodified page in a real browser.
 const screenFrame = document.querySelector("iframe");
 const check = (ok, detail) => {
   if (!ok) throw Error(detail);
@@ -42,8 +41,12 @@ async function run({ campaign, steps }, height) {
       }
       check(shown() === "Build" && !$(".recap"), where + " reset");
       check($(".slot").getAttribute("aria-label") === starter + " level 1", where + " gear");
-      check(chest()?.endsWith("1:00") && $(".recipe"), where + " schedule/recipe");
+      check(chest() === "Evolution chest · Boss in 1:00" && $(".recipe"), where + " schedule/recipe");
       if (map.missing.length) {
+        if (map.missing.some((x) => x.kind === "Relic")) {
+          const names = $("[data-discoveries] b").textContent.split(" · ");
+          check(names.includes("Astropathic Relay"), where + " compact relic");
+        }
         $("[data-discoveries]").click();
         check(shown() === "Ahead" && $("#panel").scrollTop > 0, where + " checklist");
         check(
@@ -53,7 +56,7 @@ async function run({ campaign, steps }, height) {
         check(
           all(".find b")
             .map((e) => e.textContent)
-            .join() === map.missing.map((x) => x.name).join(),
+            .join() === map.missing.map((x) => [x.name, x.surname].filter(Boolean).join(" ")).join(),
           where + " discoveries",
         );
         tap("Build");

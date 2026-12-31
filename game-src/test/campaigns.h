@@ -1,17 +1,20 @@
-// Test-only world for the real reader and bridge. IDs and clock steps are
-// synthetic. Only six collection flags come from an optional player profile.
 #include "bridge.h"
 
-static struct klass character = {"Character", {{AUTO("charName"), 0x10}}, NULL};
+static struct klass character = {"Character", {{AUTO("charName"), 0x10}, {AUTO("surname"), 0x18}}, NULL};
 static struct klass relic = {"Relic", {{AUTO("name"), 0x10}, {AUTO("texture"), 0x18}, {AUTO("frameName"), 0x20}}, NULL};
 static void *game, *hero, *weapons, *passives, *arena, *save, *page, *view;
 static int ranks[5], cards[4], picks;
 
-static void *known(unsigned mask, int first, int second, int id) {
+enum profile_flag {
+    HAS_RELIC = 1, RESCUED_FIRST = 2, RESCUED_SECOND = 4,
+    HAS_PAINT = 8, EVOLVED_FIRST = 16, EVOLVED_SECOND = 32,
+};
+
+static void collection(const char *field, unsigned mask, int first, int second, int id) {
     int ids[2], n = 0;
     if (mask & first) ids[n++] = id;
     if (mask & second) ids[n++] = id + 1;
-    return list(n, ids, sizeof(int));
+    set(save, field_offset(field_named(&Save, field)), list(n, ids, sizeof(int)));
 }
 
 static void campaign(int aos, unsigned mask) {
@@ -27,10 +30,10 @@ static void campaign(int aos, unsigned mask) {
     set(game, 0x340, OBJECTS(hero));
     set(game, 0x3E8, make(&Factory));
     set(options, 0x58, save);
-    set(save, 0x200, known(mask, 1, 0, 20)); // relic
-    set(save, 0x210, known(mask, 2, 4, 30)); // rescues
-    set(save, 0x208, known(mask, 8, 0, 40)); // paint
-    set(save, 0x198, known(mask, 16, 32, 5)); // evolutions
+    collection(AUTO("CollectedItems"), mask, HAS_RELIC, 0, 20);
+    collection(AUTO("UnlockedCharacters"), mask, RESCUED_FIRST, RESCUED_SECOND, 30);
+    collection(AUTO("CollectedPaintPots"), mask, HAS_PAINT, 0, 40);
+    collection(AUTO("CollectedWeapons"), mask, EVOLVED_FIRST, EVOLVED_SECOND, 5);
     set(hero, 0xC0, weapons);
     set(hero, 0xC8, passives);
     num(hero, 0x2F4, 6);
@@ -41,7 +44,7 @@ static void campaign(int aos, unsigned mask) {
 
     struct table gear = table(), stages = table(), rescues = table(), paints = table(), relics = table();
     const char *names[] = {"Chainsword", "Tape Measure", "Boltgun", "Dice Cube", "Eviscerator Chainsword", "Heavy Bolter"};
-    const char *axes[] = {"Tempest Axes", "Boot", "Brace of Pistols", "Bandolier", "Whirlwind Axes", "Duelling Pistols"};
+    const char *axes[] = {"Tempest Axes", "Sabaton", "Brace of Pistols", "Bandolier", "Whirlwind Axes", "Duelling Pistols"};
     const char *art[] = {"W_Chainsword", "Passive_Range", "W_Boltgun", "Passive_Attacks", "W_EvisceratorChainsword", "W_HeavyBolter"};
     const char *sigmar[] = {"W_TempestAxes", "Passive_Move", "W_BraceOfPistols", "Passive_Reload", "W_WhirlwindAxes", "W_DuelingPistols"};
     for (int i = 0; i < 6; i++) {
@@ -74,6 +77,8 @@ static void campaign(int aos, unsigned mask) {
     void *a = make(&character), *b = make(&character), *paint = make(&Item);
     set(a, 0x10, text(aos ? "Hanniver" : "Trooper"));
     set(b, 0x10, text(aos ? "Armand" : "Legend"));
+    set(a, 0x18, text(aos ? "Toll" : "Kozlowski"));
+    set(b, 0x18, text(aos ? "Callis" : "Of Catachan"));
     set(paint, 0x10, text(aos ? "Leadbelcher" : "Abaddon Black"));
     entry(&rescues, 1, 30, OBJECTS(a));
     entry(&rescues, 1, 31, OBJECTS(b));
@@ -82,7 +87,6 @@ static void campaign(int aos, unsigned mask) {
     set(data, 0x50, paints.object);
     set(data, 0x58, rescues.object);
 
-    // A representative subset of each first stage, including a scrolling schedule.
     const int great_parch[] = {1, -3, -6, 7, 10, -13, 15, 17, 18, 20, 21, 23, -25};
     const int bastion[] = {1, -3, -4, -6, -8, 10, -11, 13, 15, -16, 18, 19, 21, 23, -25};
     const int *times = aos ? great_parch : bastion;
@@ -130,7 +134,6 @@ static int step(const char *input) {
         equip();
     } else if (sscanf(input, "time %d", &arg) == 1 && arg >= 0 && arg < 3600) advance(arg);
     else if (sscanf(input, "offer %d %d %d %d", &cards[0], &cards[1], &cards[2], &cards[3]) == 4) {
-        // Only three active controls. The fourth is present in the page model.
         void *controls[3];
         for (int i = 0; i < 4; i++) {
             if (cards[i] < 1 || cards[i] > 4) return 0;

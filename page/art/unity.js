@@ -1,10 +1,6 @@
-/** Reads the few things the page needs out of Unity's serialized files (format 22, no type information): object list, pictures, picture rectangles, a font. */
-
+// Unity format 22, little endian, without a type tree.
 export const TEXTURE = 28;
-export const FONT = 128;
 export const SPRITE = 213;
-
-/** A picture kept in another file. */
 
 const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const text = (b) => new TextDecoder().decode(b);
@@ -29,7 +25,9 @@ export function entries(b) {
   p += 4; // platform
   if (v.getUint8(p++)) throw new Error("type information is not expected");
   const types = [];
-  for (let n = v.getUint32(p, true), i = ((p += 4), 0); i < n; i++) {
+  const typeCount = v.getUint32(p, true);
+  p += 4;
+  for (let i = 0; i < typeCount; i++) {
     const type = v.getInt32(p, true);
     types.push(type);
     p += 7 + 16 + (type === 114 ? 16 : 0);
@@ -98,7 +96,7 @@ function shape(b) {
   return { width, height, channels: format };
 }
 
-export function toPicture(width, height, channels, pixels) {
+function toPicture(width, height, channels, pixels) {
   const count = width * height;
   if (pixels.length < count * channels)
     throw new Error("the picture is cut short");

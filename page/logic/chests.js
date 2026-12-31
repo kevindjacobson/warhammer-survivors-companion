@@ -9,11 +9,10 @@ const WORDS = [
   [/WALL|CIRCLE|RING/, "Encirclement"],
 ];
 
-/** The game's word for an event as ours. Unknown ones are left out, not guessed. */
-export const eventWord = (event) =>
+const eventWord = (event) =>
   WORDS.find(([pattern]) => pattern.test(event))?.[1];
 
-/** The minutes from `from` to `to` of an endless run, whose plan starts again every `cycle` minutes. */
+// After the first cycle, the stage clock repeats but the run clock continues.
 function again(minutes, cycle, from, to) {
   const list = [];
   for (let at = from; at <= to; at++)
@@ -23,7 +22,6 @@ function again(minutes, cycle, from, to) {
   return list;
 }
 
-/** What is planned from this minute on; in an endless run for one round ahead. */
 function planned(run, minutes, minute) {
   const { cycle, cycles } = run;
   if (cycle && cycles) return again(minutes, cycle, minute, minute + cycle - 1);
@@ -41,48 +39,26 @@ function planned(run, minutes, minute) {
   ];
 }
 
-/** Undefined: nothing is known about this stage. */
-export function ahead(run, chests) {
-  const { time } = run;
-  // The game's own minute is 0 for the first minute of every further round. The clock goes on.
-  const minute =
-    run.cycles && !run.minute && time != null ? Math.floor(time / 60) : run.minute;
-  if (
-    !chests?.minutes?.length ||
-    minute == null ||
-    run.stage !== chests.stage
-  )
-    return undefined;
-  // Some modes run the clock differently. Then the minutes still hold, but a countdown would lie.
-  const steady =
-    time != null && Math.abs(Math.floor(time / 60) - minute) <= 1;
-  // The reader samples the clock and the stage minute separately at a boundary.
-  const current = steady ? Math.floor(time / 60) : minute;
-  const coming = planned(run, chests.minutes, current)
-    .map((m) => ({
-      at: m.at,
-      now: steady && m.at === current,
-      evolves: m.evolves,
-      maybe: (m.chance ?? 100) < 100 || undefined,
-      events: [
-        ...new Set(
-          (m.events ?? []).map(eventWord).filter((w) => w !== undefined),
-        ),
-      ],
-    }))
-    .filter((m) => m.evolves !== undefined || m.events.length);
-  // Give the scheduled spawn a short "now" window. The drop itself depends
-  // on killing the boss, so waiting all minute obscures the next opportunity.
-  const eligible = coming.filter((m) => m.evolves && (!steady || time - m.at * 60 < 5));
+export function stageSchedule(run, chests) {
+  const { time, stage, minute } = run;
+  if (!chests?.minutes?.length || minute == null || stage !== chests.stage) return;
+  const clockMinute = Math.floor(time / 60);
+  const steady = time != null &&
+    (Math.abs(clockMinute - minute) <= 1 || (run.cycles > 0 && minute === 0));
+  const current = steady ? clockMinute : minute;
+  const rows = planned(run, chests.minutes, current);
+
+  // Show the scheduled boss for five seconds. The chest drops on defeat.
+  const eligible = rows.filter((row) => row.evolves && (!steady || time < row.at * 60 + 5));
   const hit = eligible[0];
-  if (!hit) return { coming };
-  const inSeconds =
-    steady && !hit.now ? Math.max(0, hit.at * 60 - time) : undefined;
-  const sure = hit.maybe && eligible.find((m) => !m.maybe)?.at;
-  return {
-    next: { at: hit.at, now: hit.now, inSeconds, maybe: hit.maybe, sure },
-    coming,
+  const next = hit && {
+    at: hit.at,
+    now: steady && current === hit.at,
+    inSeconds: steady && current !== hit.at ? hit.at * 60 - time : undefined,
+    maybe: hit.chance < 100,
+    sure: hit.chance < 100 ? eligible.find((row) => !(row.chance < 100))?.at : undefined,
   };
+  return { next, events: timeline(rows, steady ? time : current * 60) };
 }
 
 export const clock = (seconds) =>
@@ -90,22 +66,14 @@ export const clock = (seconds) =>
 export const countdown = (seconds) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 // Use first spawn times only. Repeats and probabilities depend on the run.
-export function timeline(run, chests) {
-  if (
-    !chests?.minutes?.length ||
-    run.stage !== chests.stage ||
-    run.minute == null
-  )
-    return;
-  const now = run.time ?? run.minute * 60;
-  const minute = run.cycles && !run.minute ? Math.floor(now / 60) : run.minute;
+function timeline(minutes, now) {
   const rows = new Map();
   function add(at, label) {
     if (!label || at < now) return;
     if (!rows.has(at)) rows.set(at, new Set());
     rows.get(at).add(label);
   }
-  for (const m of planned(run, chests.minutes, minute)) {
+  for (const m of minutes) {
     if (m.bosses || m.evolves != null) {
       const chest =
         m.evolves == null
@@ -125,6 +93,28 @@ export function timeline(run, chests) {
 }
 
 const enemyLabels = {
+  VERMINTIDE: "Rat",
+  CLANRAT: "Clanrat",
+  STORMVERMIN: "Stormvermin",
+  RATOGOR: "Rat Ogor",
+  BOINGROT: "Boingrot",
+  BELLOFDOOM: "Bell of Doom",
+  MOONCLANSTABBAS: "Moonclan Stabbas",
+  LOONSMASHA: "Loonsmasha",
+  MIGHTYSKULLCRUSHER: "Mighty Skullcrusher",
+  BLOODCRUSHER: "Bloodcrusher",
+  FLAMINGSKULL: "Flaming Skull",
+  GREYSEER: "Grey Seer",
+  WRATHAXE: "Wrath Axe",
+  WARLOCKENGINEER: "Warlock Engineer",
+  CLAWLORD: "Clawlord",
+  BLOODSTOKER: "Bloodstoker",
+  FLESHHOUND: "Flesh Hound",
+  SKULLGRINDER: "Skullgrinder",
+  ROCKGUTTROGGOTH: "Rockgut Troggoth",
+  BLOODLETTER: "Bloodletter",
+  SKULLCANNON: "Skull Cannon",
+  FELLWATERTROGGOTH: "Fellwater Troggoth",
   TERMAGANT: "Termagant",
   HORMAGAUNT: "Hormagaunt",
   RIPPERSWARM: "Ripper",
@@ -142,11 +132,14 @@ const enemyLabels = {
   BOMB_SQUIG: "Bomb Squig",
   PLAGUE_DRONE: "Plague Drone",
 };
+const enemyKeys = Object.keys(enemyLabels);
+
 function namedEvent(kind, id) {
   const label = eventWord(kind);
   if (!label || !id) return label;
-  const key = Object.keys(enemyLabels).find((k) =>
-    ("_" + id + "_").includes("_" + k + "_"),
-  );
-  return key ? enemyLabels[key] + " " + label.toLowerCase() : label;
+  const token = "_" + id + "_";
+  const key = enemyKeys.find((part) => token.includes("_" + part + "_"));
+  if (!key) return label;
+  const event = label === "Enemy wall" ? "wall" : label.toLowerCase();
+  return enemyLabels[key] + " " + event;
 }
